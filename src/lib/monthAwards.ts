@@ -187,9 +187,15 @@ export function monthsWithTournaments(tournaments: Tournament[]): MonthData[] {
     }))
 }
 
+/** Матчей в турнире: круги × пары команд */
+function expectedMatches(teams: number, rounds: number): number {
+  return (rounds * teams * (teams - 1)) / 2
+}
+
 export function computeMonthAwards(L: League, month: string): AwardResult[] {
+  // все сыгранные матчи месяца — и турниров, которые ещё не завершены
   const NOV = L.tournaments
-    .filter((t) => t.status === 'finished' && monthKey(t.created_at) === month)
+    .filter((t) => t.status !== 'draft' && monthKey(t.created_at) === month && L.matches.some((m) => m.tournament_id === t.id && m.status === 'finished'))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
   if (NOV.length === 0) return []
   const inMonth = new Set(NOV.map((t) => t.id))
@@ -442,7 +448,12 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
       seenTeams.add(A)
     })
 
-    // места команд и награды турнира
+    // места команд — когда турнир завершён или все его матчи сыграны
+    const complete = t.status === 'finished' || (t.rounds != null && ms.length >= expectedMatches(L.teams.filter((x) => x.tournament_id === t.id).length, t.rounds))
+    if (!complete) {
+      if (t.mvp_player_id && S.has(t.mvp_player_id)) get(t.mvp_player_id).mvp++
+      continue
+    }
     const tt = L.teams.filter((x) => x.tournament_id === t.id)
     const order = computeStandings(tt, ms).map((r) => r.team.id)
     if (t.winner_team_id && order[0] !== t.winner_team_id && order.includes(t.winner_team_id)) {

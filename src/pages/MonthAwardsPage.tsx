@@ -31,7 +31,7 @@ export default function MonthAwardsPage() {
   }, [])
 
   const months = useMemo(
-    () => (data ? monthsWithTournaments(data.league.tournaments).filter((m) => m.tournaments.some((t) => t.status === 'finished')) : []),
+    () => (data ? monthsWithTournaments(data.league.tournaments).filter((m) => data.league.matches.some((x) => m.tournaments.some((t) => t.id === x.tournament_id))) : []),
     [data],
   )
   const month = picked ?? months[0]?.month ?? null
@@ -110,12 +110,14 @@ export default function MonthAwardsPage() {
               <p>📝 Предварительный расчёт: игроки пока не видят эти награды.</p>
             )}
             <p className="muted small">
-              {info?.tournaments.filter((t) => t.status === 'finished').length ?? 0} из {info?.tournaments.length ?? 0} турниров месяца завершены ·{' '}
+              {info?.tournaments.length ?? 0} {plural(info?.tournaments.length ?? 0, 'турнир', 'турнира', 'турниров')}, завершено{' '}
+              {info?.tournaments.filter((t) => t.status === 'finished').length ?? 0} ·{' '}
               {list.length} {plural(list.length, 'награда', 'награды', 'наград')}
             </p>
             {info && info.unfinished.length > 0 && (
               <p className="notice">
-                Ещё не завершены: {info.unfinished.map((t) => t.name).join(', ')}. Они не попадут в расчёт — сначала завершите их.
+                Ещё не завершены: {info.unfinished.map((t) => t.name).join(', ')}. Сыгранные матчи уже учтены, но бонусы чемпиону и MVP появятся
+                в рейтинге после завершения — тогда нажмите «Пересчитать итоги».
               </p>
             )}
             {migrationMissing && <p className="notice">Нужна миграция 020_month_awards.sql — без неё итоги не сохранить.</p>}
