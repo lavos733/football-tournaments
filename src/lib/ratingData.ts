@@ -1,4 +1,5 @@
 import { RATING_START, computeRatings, type PlayerRating } from './rating'
+import type { League } from './review'
 import { q, supabase } from './supabase'
 import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, Player, RosterEntry, Tournament, TournamentTeam } from './types'
 
@@ -10,11 +11,21 @@ export interface RatingsData {
 
 /** Загружает историю всех завершённых матчей и пересчитывает рейтинги всех игроков. */
 export async function loadRatings(): Promise<RatingsData> {
+  const { tournaments, teams, ratings } = await loadLeague()
+  return {
+    ratings,
+    tournaments: new Map(tournaments.map((t) => [t.id, t])),
+    teams: new Map(teams.map((t) => [t.id, t])),
+  }
+}
+
+/** Вся история лиги (турниры, составы, матчи, события) и рассчитанные рейтинги — для рейтинга и рецензий. */
+export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }> {
   const [players, tournaments, teams, roster, matches, events, goalkeepers, absences, gkChanges] = await Promise.all([
-    q<Pick<Player, 'id' | 'position'>[]>(supabase.from('players').select('id, position')),
+    q<Pick<Player, 'id' | 'first_name' | 'last_name' | 'position'>[]>(supabase.from('players').select('id, first_name, last_name, position')),
     // «*»: поля наград (миграция 016) могут ещё отсутствовать — тогда награды просто не учитываются
     q<Tournament[]>(supabase.from('tournaments').select('*')),
-    q<Pick<TournamentTeam, 'id' | 'name' | 'color'>[]>(supabase.from('tournament_teams').select('id, name, color')),
+    q<TournamentTeam[]>(supabase.from('tournament_teams').select('*')),
     q<Pick<RosterEntry, 'tournament_id' | 'tournament_team_id' | 'player_id'>[]>(
       supabase.from('roster_entries').select('tournament_id, tournament_team_id, player_id'),
     ),
@@ -26,9 +37,13 @@ export async function loadRatings(): Promise<RatingsData> {
     all<MatchGkChange>((a, b) => supabase.from('match_gk_changes').select('*').order('id').range(a, b)).catch(() => []),
   ])
   return {
+    players,
+    tournaments,
+    teams,
+    roster,
+    matches,
+    events,
     ratings: computeRatings({ players, tournaments, roster, matches, events, goalkeepers, gkChanges, absences }),
-    tournaments: new Map(tournaments.map((t) => [t.id, t])),
-    teams: new Map(teams.map((t) => [t.id, t])),
   }
 }
 

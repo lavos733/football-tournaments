@@ -4,6 +4,7 @@ import { JudgesSection, type JudgeRow } from '../components/JudgesSection'
 import { TeamForm } from '../components/TeamForm'
 import { TournamentForm } from '../components/TournamentForm'
 import { TopLeaders } from '../components/SeriesLeaderboards'
+import { TournamentReview } from '../components/TournamentReview'
 import { PlayersStatsTable, StandingsTable } from '../components/TournamentStats'
 import { ErrorBox, Loading, Page, Section, Segmented, Sheet, TeamBadge } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -277,6 +278,8 @@ export default function TournamentPage() {
           </div>
         </div>
       )}
+
+      {t.status === 'finished' && <TournamentReview t={t} canManage={canManage} onChanged={reload} />}
 
       <div className="tabs">
         <Segmented<Tab>

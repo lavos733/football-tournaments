@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "deploy": "node scripts/deploy-pages.mjs",
     "deploy:vercel": "npx vercel@latest deploy --prod --yes",
-    "deploy:auth": "npx supabase@latest functions deploy telegram-auth --no-verify-jwt --use-api --project-ref zxaaivxhxtrrwhqulooc"
+    "deploy:auth": "npx supabase@latest functions deploy telegram-auth --no-verify-jwt --use-api --project-ref zxaaivxhxtrrwhqulooc",
+    "deploy:post": "npx supabase@latest functions deploy tournament-post --no-verify-jwt --use-api --project-ref zxaaivxhxtrrwhqulooc"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

@@ -55,6 +55,12 @@ export interface Tournament {
   worst_player_id?: string | null
   /** «Премия Пушкаша» — лучший гол турнира, id события (миграция 016); null — не выдаётся */
   best_goal_event_id?: string | null
+  /** рецензия, написанная или поправленная вручную (миграция 017); null — показывается автоматическая */
+  review?: string | null
+  /** вариант формулировок автоматической рецензии */
+  review_variant?: number
+  /** когда рецензию последний раз отправили в чат */
+  review_sent_at?: string | null
   created_by: string
   created_at: string
 }

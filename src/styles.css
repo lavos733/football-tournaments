@@ -1081,6 +1081,53 @@ select {
 .champion-mvp-link {
   font-size: 14px;
 }
+.review {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.review-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-label {
+  font-weight: 700;
+}
+.review-text p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.review-text p:last-child {
+  margin-bottom: 0;
+}
+.review-more {
+  align-self: flex-start;
+  font-weight: 600;
+}
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.review-input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+  outline: none;
+}
+.review-input:focus {
+  border-color: var(--accent);
+}
 .series-links {
   display: flex;
   flex-wrap: wrap;
