@@ -96,6 +96,11 @@ function remainingGoals(f: number, diff: number, fatigue: Fatigue, matchSeconds:
   return [Math.max(home, floor), Math.max(away, floor)]
 }
 
+/** Ожидаемые голы хозяев и гостей до конца матча, если прошло elapsed секунд (для симуляции турнира) */
+export function expectedRemainingGoals(diff: number, elapsed: number, matchSeconds: number, fatigue: Fatigue = 0): [number, number] {
+  return remainingGoals(Math.min(1, Math.max(0, elapsed / matchSeconds)), diff, fatigue, matchSeconds)
+}
+
 function poisson(mu: number, k: number): number {
   let p = Math.exp(-mu)
   for (let i = 1; i <= k; i++) p *= mu / i

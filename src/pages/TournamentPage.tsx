@@ -5,6 +5,7 @@ import { TeamForm } from '../components/TeamForm'
 import { TournamentForm } from '../components/TournamentForm'
 import { TopLeaders } from '../components/SeriesLeaderboards'
 import { TournamentReview } from '../components/TournamentReview'
+import { TournamentOddsCard } from '../components/TournamentOddsCard'
 import { PlayersStatsTable, StandingsTable } from '../components/TournamentStats'
 import { ErrorBox, Loading, Page, Section, Segmented, Sheet, TeamBadge } from '../components/ui'
 import { useAuth } from '../lib/auth'
@@ -306,6 +307,7 @@ export default function TournamentPage() {
 
       {currentTab === 'teams' && (
         <>
+          {teams.length >= 2 && matches.length > 0 && <TournamentOddsCard t={t} teams={teams} matches={matches} rating={data.teamRating} />}
           {teams.length === 0 ? (
             <div className="card state">
               <p className="state-title">Команд пока нет</p>
