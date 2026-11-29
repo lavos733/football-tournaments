@@ -7,7 +7,7 @@ import { loadRatings } from '../lib/ratingData'
 import { Avatar, ErrorBox, Loading, Page, Section, TeamBadge } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { POSITIONS, STATUS_LABEL, ageLabel, fullName, plural } from '../lib/format'
-import { monthLabel } from '../lib/monthAwards'
+import { awardMeta, monthLabel } from '../lib/monthAwards'
 import { useQuery } from '../lib/hooks'
 import { q, supabase } from '../lib/supabase'
 import { confirmAction } from '../lib/telegram'
@@ -337,7 +337,7 @@ function MonthAwards({ rows }: { rows: MonthAwardRow[] }) {
           .filter((r) => r.month === m)
           .sort((a, b) => (a.category === b.category ? a.ord - b.ord : a.category === 'main' ? -1 : 1))
           .map((r) => ({
-            ...r,
+            ...awardMeta(r),
             playerName: r.player ? fullName(r.player) : '—',
             partnerName: r.partner ? fullName(r.partner) : null,
           }))

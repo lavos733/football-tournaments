@@ -4,7 +4,7 @@ import { ErrorBox, Loading, Page, Section } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { fullName, plural } from '../lib/format'
 import { useQuery } from '../lib/hooks'
-import { computeMonthAwards, monthLabel, monthsWithTournaments, type AwardResult } from '../lib/monthAwards'
+import { awardMeta, computeMonthAwards, monthLabel, monthsWithTournaments, type AwardResult } from '../lib/monthAwards'
 import { loadLeague } from '../lib/ratingData'
 import { q, supabase } from '../lib/supabase'
 import { confirmAction } from '../lib/telegram'
@@ -43,7 +43,7 @@ export default function MonthAwardsPage() {
 
   const names = new Map(data.league.players.map((p) => [p.id, fullName(p)]))
   const view = (a: AwardResult | MonthAward): AwardView => ({
-    ...a,
+    ...awardMeta(a),
     playerName: names.get(a.player_id) ?? '—',
     partnerName: a.partner_id ? names.get(a.partner_id) ?? '—' : null,
   })

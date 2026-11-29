@@ -187,6 +187,83 @@ export function monthsWithTournaments(tournaments: Tournament[]): MonthData[] {
     }))
 }
 
+// ---------------------------------------------------------------- каталог наград
+
+/** Название, значок и описание каждой награды. Профиль и экран месяца берут их отсюда,
+ * поэтому переименование сразу видно и в уже подведённых месяцах. */
+export const AWARDS = {
+  top_scorer: { emoji: '⚽', title: 'Лучший бомбардир', category: 'main' as AwardCategory, description: 'Больше всех голов за месяц' },
+  top_assist: { emoji: '🎯', title: 'Лучший ассистент', category: 'main' as AwardCategory, description: 'Больше всех голевых передач за месяц' },
+  player_of_month: { emoji: '⭐', title: 'Игрок месяца', category: 'main' as AwardCategory, description: 'Самый высокий рейтинг на конец месяца (от 20 матчей)' },
+  best_gk: { emoji: '🧤', title: 'Лучший вратарь', category: 'main' as AwardCategory, description: 'Меньше всех пропускает за матч в воротах (от 10 матчей)' },
+  best_def: { emoji: '🛡', title: 'Лучший защитник', category: 'main' as AwardCategory, description: 'Больше всех очков за матч среди защитников: сухие матчи, голы, передачи (от 20 матчей в поле)' },
+  best_mid: { emoji: '🎼', title: 'Лучший полузащитник', category: 'main' as AwardCategory, description: 'Больше всех очков за матч среди полузащитников (от 20 матчей в поле)' },
+  best_uni: { emoji: '🔄', title: 'Лучший универсал', category: 'main' as AwardCategory, description: 'Больше всех очков за матч среди универсалов (от 20 матчей в поле)' },
+  best_fwd: { emoji: '🔥', title: 'Лучший нападающий', category: 'main' as AwardCategory, description: 'Больше всех очков нападающего за матч среди всех игроков: голы, передачи, результат (от 20 матчей в поле)' },
+  revelation: { emoji: '🌱', title: 'Открытие месяца', category: 'main' as AwardCategory, description: 'Лучший рейтинг среди тех, кто впервые сыграл в этом месяце (от 5 матчей)' },
+  progress: { emoji: '📈', title: 'Прогресс месяца', category: 'main' as AwardCategory, description: 'Больше всех прибавил в рейтинге за месяц (от 10 матчей)' },
+  talisman: { emoji: '🍀', title: 'Талисман месяца', category: 'main' as AwardCategory, description: 'Больше всех очков за матч у команды, когда он на поле (от 20 матчей)' },
+  clutch: { emoji: '🧊', title: 'Мистер Клатч', category: 'fun' as AwardCategory, description: 'Больше всех решающих голов — после которых команда уже не упускала победу' },
+  savior: { emoji: '🚑', title: 'Спасатель', category: 'fun' as AwardCategory, description: 'Больше всех голов, спасших ничью' },
+  swing: { emoji: '⚡', title: 'Человек-перелом', category: 'fun' as AwardCategory, description: 'Его голы сильнее всех поднимали шансы команды (сумма прироста ожидаемых очков)' },
+  late_king: { emoji: '⏰', title: 'Король концовок', category: 'fun' as AwardCategory, description: 'Больше всех голов в последнюю минуту' },
+  last_second: { emoji: '🕐', title: 'Последняя секунда', category: 'fun' as AwardCategory, description: 'Больше всех голов в последние 30 секунд' },
+  early: { emoji: '☕', title: 'Кофе не допил', category: 'fun' as AwardCategory, description: 'Больше всех голов в первую минуту' },
+  opener: { emoji: '🍾', title: 'Открывашка', category: 'fun' as AwardCategory, description: 'Чаще всех открывал счёт' },
+  doubles: { emoji: '✌️', title: 'Дубль-машина', category: 'fun' as AwardCategory, description: 'Больше всех матчей с двумя голами и больше' },
+  hattrick: { emoji: '🎩', title: 'Хет-трик', category: 'fun' as AwardCategory, description: 'Больше всех хет-триков' },
+  finisher: { emoji: '🔪', title: 'Контрольный в голову', category: 'fun' as AwardCategory, description: 'Больше всех голов, когда команда уже вела' },
+  icebreaker: { emoji: '🚀', title: 'Ледокол', category: 'fun' as AwardCategory, description: 'Чаще всех выводил команду вперёд при ничейном счёте' },
+  altruist: { emoji: '🤲', title: 'Альтруист', category: 'fun' as AwardCategory, description: 'Передач больше, чем голов, — с самым большим отрывом (от 20 матчей)' },
+  first_violin: { emoji: '🎻', title: 'Первая скрипка', category: 'fun' as AwardCategory, description: 'Самая большая доля участия в голах команды (от 20 матчей)' },
+  comeback: { emoji: '🔙', title: 'Король камбэков', category: 'fun' as AwardCategory, description: 'Чаще всех команда уступала, но не проиграла' },
+  blown: { emoji: '🫠', title: 'Слил', category: 'fun' as AwardCategory, description: 'Чаще всех команда вела и не выиграла' },
+  notary: { emoji: '📜', title: 'Нотариус', category: 'fun' as AwardCategory, description: 'Больше всех ничьих' },
+  boredom: { emoji: '😴', title: 'Скука месяца', category: 'fun' as AwardCategory, description: 'Больше всех матчей 0:0' },
+  underdog: { emoji: '🎰', title: 'Против букмекера', category: 'fun' as AwardCategory, description: 'Больше всех побед, когда шансы до матча были ниже 30%' },
+  terminator: { emoji: '🔋', title: 'Терминатор', category: 'fun' as AwardCategory, description: 'Больше всех побед во втором матче подряд' },
+  exhausted: { emoji: '😮‍💨', title: 'Выдохся', category: 'fun' as AwardCategory, description: 'Больше всех поражений во втором матче подряд' },
+  streak: { emoji: '🏃', title: 'Серия', category: 'fun' as AwardCategory, description: 'Самая длинная серия побед' },
+  punchbag: { emoji: '🥊', title: 'Груша', category: 'fun' as AwardCategory, description: 'Больше всех поражений' },
+  starving: { emoji: '🥶', title: 'Сухой паёк', category: 'fun' as AwardCategory, description: 'Чаще всех его команда не забивала (от 20 матчей)' },
+  sleepy: { emoji: '🛌', title: 'Не проснулся', category: 'fun' as AwardCategory, description: 'Меньше всех очков в первом матче турниров (от 4 турниров)' },
+  battery: { emoji: '🪫', title: 'Батарейка села', category: 'fun' as AwardCategory, description: 'Сильнее всех проседает в последнем круге турнира (от 20 матчей)' },
+  month_champion: { emoji: '🏆', title: 'Чемпион месяца', category: 'fun' as AwardCategory, description: 'Больше всех выигранных турниров за месяц' },
+  eternal_second: { emoji: '🥈', title: 'Вечный второй', category: 'fun' as AwardCategory, description: 'Больше всех вторых мест' },
+  wooden_spoon: { emoji: '🥄', title: 'Деревянная ложка', category: 'fun' as AwardCategory, description: 'Больше всех последних мест' },
+  sieve: { emoji: '🕳', title: 'Решето', category: 'fun' as AwardCategory, description: 'Больше всех пропускает за матч в воротах (от 10 матчей)' },
+  dry: { emoji: '🧱', title: 'Сухарь', category: 'fun' as AwardCategory, description: 'Самая длинная серия сухих матчей в воротах' },
+  gk_scorer: { emoji: '🧤⚽', title: 'Вратарь-бомбардир', category: 'fun' as AwardCategory, description: 'Больше всех голов и передач, стоя в воротах весь матч' },
+  keeper_for_day: { emoji: '🥅', title: 'Вратарь поневоле', category: 'fun' as AwardCategory, description: 'Больше всех матчей в воротах у полевого игрока' },
+  ghost: { emoji: '👻', title: 'Призрак', category: 'fun' as AwardCategory, description: 'Больше всех матчей без гола и передачи (от 20 матчей, без вратарей)' },
+  invisible: { emoji: '🌫', title: 'Невидимка', category: 'fun' as AwardCategory, description: 'Самая длинная серия без гола и передачи (без вратарей)' },
+  passenger: { emoji: '🚌', title: 'Пассажир', category: 'fun' as AwardCategory, description: 'Команда с ним набирает больше всех, а сам почти не забивает и не отдаёт (от 20 матчей, без вратарей)' },
+  rocket_down: { emoji: '📉', title: 'Ракета вниз', category: 'fun' as AwardCategory, description: 'Больше всех потерял в рейтинге за месяц (от 10 матчей)' },
+  lost_newbie: { emoji: '🐣', title: 'Не понял, куда попал', category: 'fun' as AwardCategory, description: 'Новичок с самым большим падением рейтинга' },
+  butcher: { emoji: '🟨', title: 'Мясник', category: 'fun' as AwardCategory, description: 'Больше всех карточек' },
+  rollercoaster: { emoji: '🎢', title: 'Американские горки', category: 'fun' as AwardCategory, description: 'Сильнее всех скачет рейтинг от матча к матчу (от 20 матчей)' },
+  lucky: { emoji: '🌈', title: 'Везунчик', category: 'fun' as AwardCategory, description: 'Больше всех очков сверх ожидаемых по шансам до матча (от 20 матчей)' },
+  cursed: { emoji: '🐈‍⬛', title: 'Проклятый', category: 'fun' as AwardCategory, description: 'Больше всех очков недобрал до ожидаемых по шансам (от 20 матчей)' },
+  sensation: { emoji: '🎲', title: 'Ходячая сенсация', category: 'fun' as AwardCategory, description: 'Самые неожиданные результаты матчей по шансам до матча (от 20 матчей)' },
+  robot: { emoji: '🤖', title: 'Робот', category: 'fun' as AwardCategory, description: 'Матчи заканчивались так, как ждала модель (от 20 матчей)' },
+  miracle: { emoji: '✨', title: 'Чудотворец', category: 'fun' as AwardCategory, description: 'Больше всех побед, когда шанс на победу по ходу матча падал ниже 15%' },
+  blown_sure: { emoji: '💸', title: 'Упустил верняк', category: 'fun' as AwardCategory, description: 'Чаще всех не выигрывал при шансах на победу 85% и выше' },
+  always_ahead: { emoji: '🦁', title: 'Всегда впереди', category: 'fun' as AwardCategory, description: 'Дольше всех его команда вела в счёте (от 15 матчей с таймером)' },
+  always_behind: { emoji: '🐢', title: 'Вечно догоняющий', category: 'fun' as AwardCategory, description: 'Дольше всех его команда уступала в счёте (от 15 матчей с таймером)' },
+  duo: { emoji: '🤝', title: 'Связка месяца', category: 'main' as AwardCategory, description: 'Пара «пас → гол», которая забила больше всех' },
+  nemesis: { emoji: '🙈', title: 'Неудобный соперник', category: 'fun' as AwardCategory, description: 'Больше всех встреч с одним соперником без единой победы (от 8 встреч)' },
+  favorite_victim: { emoji: '🪤', title: 'Любимая жертва', category: 'fun' as AwardCategory, description: 'Больше всех голов одному вратарю; при равенстве — за меньшее число встреч' },
+  best_day: { emoji: '🎂', title: 'Лучший день', category: 'fun' as AwardCategory, description: 'Больше всех голов и передач за один турнир' },
+  black_day: { emoji: '🌧', title: 'Чёрный день', category: 'fun' as AwardCategory, description: 'Самое большое падение рейтинга за один турнир' },
+} satisfies Record<string, { emoji: string; title: string; category: AwardCategory; description: string }>
+export type AwardKey = keyof typeof AWARDS
+
+/** Текущие название, значок и описание награды; для награды, которой больше нет, — сохранённые */
+export function awardMeta<T extends { award: string; emoji: string; title: string; description: string }>(row: T): T {
+  const m = (AWARDS as Record<string, { emoji: string; title: string; description: string }>)[row.award]
+  return m ? { ...row, emoji: m.emoji, title: m.title, description: m.description } : row
+}
+
 /** Матчей в турнире: круги × пары команд */
 function expectedMatches(teams: number, rounds: number): number {
   return (rounds * teams * (teams - 1)) / 2
@@ -506,7 +583,7 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
   const taken = new Map<string, string>() // игрок → оценочная награда
 
   interface Def {
-    key: string
+    key: AwardKey
     emoji: string
     title: string
     category: AwardCategory
@@ -562,10 +639,7 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
   }
 
   /** награда на пару игроков (связка, соперник, жертва) */
-  function pairAward(
-    key: string, emoji: string, title: string, category: AwardCategory, description: string,
-    list: { a: string; b: string; score: number[]; value: string; label: string }[],
-  ) {
+  function pairAward(key: AwardKey, list: { a: string; b: string; score: number[]; value: string; label: string }[]) {
     const sorted = [...list].sort((x, y) => {
       for (let i = 0; i < x.score.length; i++) {
         const d = y.score[i]! - x.score[i]!
@@ -577,7 +651,7 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
     if (!win) return
     const tied = sorted.slice(1).filter((x) => x.score[0] === win.score[0])
     out.push({
-      award: key, emoji, title, category, description,
+      award: key, ...AWARDS[key],
       player_id: win.a, partner_id: win.b, value: win.value,
       runners_up: sorted.slice(1, 3).map((x) => ({ name: x.label, value: x.value })),
       note: tied.length ? `Поровну с: ${tied.map((x) => x.label).join(', ')} — решил дополнительный показатель` : null,
@@ -593,20 +667,20 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
   const fpVal = (s: S, f: (s: S) => number) => `${n2(f(s))} очка за матч в поле · ${gaW(s.goals, s.assists)}`
 
   // --- серьёзные: статистика
-  award({ key: 'top_scorer', emoji: '⚽', title: 'Лучший бомбардир', category: 'main', description: 'Больше всех голов за месяц', pool: all, by: [(s) => s.goals, (s) => -s.matches], reach: 'goals', need: (s) => s.goals > 0, value: (s) => `${goalsW(s.goals)} за ${matchesW(s.matches)}` })
-  award({ key: 'top_assist', emoji: '🎯', title: 'Лучший ассистент', category: 'main', description: 'Больше всех голевых передач за месяц', pool: all, by: [(s) => s.assists, (s) => -s.matches], reach: 'assists', need: (s) => s.assists > 0, value: (s) => `${cnt(s.assists, 'передача', 'передачи', 'передач')} за ${matchesW(s.matches)}` })
+  award({ key: 'top_scorer', ...AWARDS.top_scorer, pool: all, by: [(s) => s.goals, (s) => -s.matches], reach: 'goals', need: (s) => s.goals > 0, value: (s) => `${goalsW(s.goals)} за ${matchesW(s.matches)}` })
+  award({ key: 'top_assist', ...AWARDS.top_assist, pool: all, by: [(s) => s.assists, (s) => -s.matches], reach: 'assists', need: (s) => s.assists > 0, value: (s) => `${cnt(s.assists, 'передача', 'передачи', 'передач')} за ${matchesW(s.matches)}` })
   // --- серьёзные: оценочные, одна в руки
-  award({ key: 'player_of_month', emoji: '⭐', title: 'Игрок месяца', category: 'main', description: 'Самый высокий рейтинг на конец месяца (от 20 матчей)', pool: regular, by: [(s) => s.end, (s) => s.delta], exclusive: true, value: (s) => `рейтинг ${n1(s.end)} (${signed(s.delta)} за месяц)` })
-  award({ key: 'best_gk', emoji: '🧤', title: 'Лучший вратарь', category: 'main', description: 'Меньше всех пропускает за матч в воротах (от 10 матчей)', pool: gkPool, by: [(s) => -gkRate(s), (s) => s.gkClean, (s) => s.gkMatches], exclusive: true, value: (s) => `${n2(gkRate(s))} пропущенного за матч, ${s.gkClean} сухих из ${s.gkMatches}` })
-  award({ key: 'best_def', emoji: '🛡', title: 'Лучший защитник', category: 'main', description: 'Больше всех очков за матч среди защитников: сухие матчи, голы, передачи (от 20 матчей в поле)', pool: byPos('DEF'), by: [fp, (s) => s.fieldN], exclusive: true, value: (s) => `${fpVal(s, fp)}` })
-  award({ key: 'best_mid', emoji: '🎼', title: 'Лучший полузащитник', category: 'main', description: 'Больше всех очков за матч среди полузащитников (от 20 матчей в поле)', pool: byPos('MID'), by: [fp, (s) => s.fieldN], exclusive: true, value: (s) => fpVal(s, fp) })
-  award({ key: 'best_uni', emoji: '🔄', title: 'Лучший универсал', category: 'main', description: 'Больше всех очков за матч среди универсалов (от 20 матчей в поле)', pool: byPos('UNI'), by: [fp, (s) => s.fieldN], exclusive: true, value: (s) => fpVal(s, fp) })
-  award({ key: 'best_fwd', emoji: '🔥', title: 'Лучший нападающий', category: 'main', description: 'Больше всех очков нападающего за матч среди всех игроков: голы, передачи, результат (от 20 матчей в поле)', pool: all.filter((s) => s.fieldN >= 20), by: [fpF, (s) => s.goals], exclusive: true, value: (s) => fpVal(s, fpF) })
-  award({ key: 'revelation', emoji: '🌱', title: 'Открытие месяца', category: 'main', description: 'Лучший рейтинг среди тех, кто впервые сыграл в этом месяце (от 5 матчей)', pool: all.filter((s) => s.newbie && s.matches >= 5), by: [(s) => s.end, (s) => s.goals + s.assists], exclusive: true, value: (s) => `рейтинг ${n1(s.end)}, ${gaW(s.goals, s.assists)}` })
-  award({ key: 'progress', emoji: '📈', title: 'Прогресс месяца', category: 'main', description: 'Больше всех прибавил в рейтинге за месяц (от 10 матчей)', pool: all.filter((s) => s.matches >= 10), by: [(s) => s.delta], need: (s) => s.delta > 0, exclusive: true, value: (s) => `${signed(s.delta)} к рейтингу` })
-  award({ key: 'talisman', emoji: '🍀', title: 'Талисман месяца', category: 'main', description: 'Больше всех очков за матч у команды, когда он на поле (от 20 матчей)', pool: regular, by: [ppm, (s) => s.matches, (s) => s.goals + s.assists], exclusive: true, value: (s) => `${n2(ppm(s))} очка за матч у команды` })
+  award({ key: 'player_of_month', ...AWARDS.player_of_month, pool: regular, by: [(s) => s.end, (s) => s.delta], exclusive: true, value: (s) => `рейтинг ${n1(s.end)} (${signed(s.delta)} за месяц)` })
+  award({ key: 'best_gk', ...AWARDS.best_gk, pool: gkPool, by: [(s) => -gkRate(s), (s) => s.gkClean, (s) => s.gkMatches], exclusive: true, value: (s) => `${n2(gkRate(s))} пропущенного за матч, ${s.gkClean} сухих из ${s.gkMatches}` })
+  award({ key: 'best_def', ...AWARDS.best_def, pool: byPos('DEF'), by: [fp, (s) => s.fieldN], exclusive: true, value: (s) => `${fpVal(s, fp)}` })
+  award({ key: 'best_mid', ...AWARDS.best_mid, pool: byPos('MID'), by: [fp, (s) => s.fieldN], exclusive: true, value: (s) => fpVal(s, fp) })
+  award({ key: 'best_uni', ...AWARDS.best_uni, pool: byPos('UNI'), by: [fp, (s) => s.fieldN], exclusive: true, value: (s) => fpVal(s, fp) })
+  award({ key: 'best_fwd', ...AWARDS.best_fwd, pool: all.filter((s) => s.fieldN >= 20), by: [fpF, (s) => s.goals], exclusive: true, value: (s) => fpVal(s, fpF) })
+  award({ key: 'revelation', ...AWARDS.revelation, pool: all.filter((s) => s.newbie && s.matches >= 5), by: [(s) => s.end, (s) => s.goals + s.assists], exclusive: true, value: (s) => `рейтинг ${n1(s.end)}, ${gaW(s.goals, s.assists)}` })
+  award({ key: 'progress', ...AWARDS.progress, pool: all.filter((s) => s.matches >= 10), by: [(s) => s.delta], need: (s) => s.delta > 0, exclusive: true, value: (s) => `${signed(s.delta)} к рейтингу` })
+  award({ key: 'talisman', ...AWARDS.talisman, pool: regular, by: [ppm, (s) => s.matches, (s) => s.goals + s.assists], exclusive: true, value: (s) => `${n2(ppm(s))} очка за матч у команды` })
   pairAward(
-    'duo', '🤝', 'Связка месяца', 'main', 'Пара «пас → гол», которая забила больше всех',
+    'duo',
     [...pairs].map(([k, v]) => {
       const [a, b] = k.split('>') as [string, string]
       return { a, b, score: [v.n, -v.at], value: goalsW(v.n), label: `${name(a)} → ${name(b)}` }
@@ -614,63 +688,63 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
   )
 
   // --- шуточные: голы
-  award({ key: 'clutch', emoji: '🧊', title: 'Мистер Клатч', category: 'fun', description: 'Больше всех решающих голов — после которых команда уже не упускала победу', pool: all, by: [(s) => s.decisive, (s) => -s.matches], reach: 'decisive', need: (s) => s.decisive > 0, value: (s) => cnt(s.decisive, 'решающий гол', 'решающих гола', 'решающих голов') })
-  award({ key: 'savior', emoji: '🚑', title: 'Спасатель', category: 'fun', description: 'Больше всех голов, спасших ничью', pool: all, by: [(s) => s.savior, (s) => -s.matches], reach: 'savior', need: (s) => s.savior > 0, value: (s) => cnt(s.savior, 'гол спас ничью', 'гола спасли ничью', 'голов спасли ничью') })
-  award({ key: 'swing', emoji: '⚡', title: 'Человек-перелом', category: 'fun', description: 'Его голы сильнее всех поднимали шансы команды (сумма прироста ожидаемых очков)', pool: all, by: [(s) => s.swing], need: (s) => s.swing > 0, value: (s) => `+${n1(s.swing)} ожидаемых очка команде` })
-  award({ key: 'late_king', emoji: '⏰', title: 'Король концовок', category: 'fun', description: 'Больше всех голов в последнюю минуту', pool: all, by: [(s) => s.last60, (s) => s.last30], reach: 'last60', need: (s) => s.last60 > 0, value: (s) => cnt(s.last60, 'гол в последнюю минуту', 'гола в последнюю минуту', 'голов в последнюю минуту') })
-  award({ key: 'last_second', emoji: '🕐', title: 'Последняя секунда', category: 'fun', description: 'Больше всех голов в последние 30 секунд', pool: all, by: [(s) => s.last30, (s) => -s.matches], reach: 'last30', need: (s) => s.last30 > 0, value: (s) => cnt(s.last30, 'гол в последние 30 секунд', 'гола в последние 30 секунд', 'голов в последние 30 секунд') })
-  award({ key: 'early', emoji: '☕', title: 'Кофе не допил', category: 'fun', description: 'Больше всех голов в первую минуту', pool: all, by: [(s) => s.first60, (s) => -s.matches], reach: 'first60', need: (s) => s.first60 > 0, value: (s) => cnt(s.first60, 'гол в первую минуту', 'гола в первую минуту', 'голов в первую минуту') })
-  award({ key: 'opener', emoji: '🍾', title: 'Открывашка', category: 'fun', description: 'Чаще всех открывал счёт', pool: all, by: [(s) => s.opener, (s) => -s.matches], reach: 'opener', need: (s) => s.opener > 0, value: (s) => `открыл счёт ${cnt(s.opener, 'раз', 'раза', 'раз')}` })
-  award({ key: 'doubles', emoji: '✌️', title: 'Дубль-машина', category: 'fun', description: 'Больше всех матчей с двумя голами и больше', pool: all, by: [(s) => s.doubles, (s) => s.hattricks], reach: 'doubles', need: (s) => s.doubles > 0, value: (s) => cnt(s.doubles, 'дубль', 'дубля', 'дублей') })
-  award({ key: 'hattrick', emoji: '🎩', title: 'Хет-трик', category: 'fun', description: 'Больше всех хет-триков', pool: all, by: [(s) => s.hattricks], reach: 'hattricks', need: (s) => s.hattricks > 0, value: (s) => cnt(s.hattricks, 'хет-трик', 'хет-трика', 'хет-триков') })
-  award({ key: 'finisher', emoji: '🔪', title: 'Контрольный в голову', category: 'fun', description: 'Больше всех голов, когда команда уже вела', pool: all, by: [(s) => s.padding, (s) => -s.matches], reach: 'padding', need: (s) => s.padding > 0, value: (s) => cnt(s.padding, 'гол при ведущей команде', 'гола при ведущей команде', 'голов при ведущей команде') })
-  award({ key: 'icebreaker', emoji: '🚀', title: 'Ледокол', category: 'fun', description: 'Чаще всех выводил команду вперёд при ничейном счёте', pool: all, by: [(s) => s.goahead, (s) => -s.matches], reach: 'goahead', need: (s) => s.goahead > 0, value: (s) => `${cnt(s.goahead, 'раз', 'раза', 'раз')} вывел вперёд` })
-  award({ key: 'altruist', emoji: '🤲', title: 'Альтруист', category: 'fun', description: 'Передач больше, чем голов, — с самым большим отрывом (от 20 матчей)', pool: regular, by: [(s) => s.assists - s.goals, (s) => s.assists], need: (s) => s.assists > s.goals, value: (s) => `${cnt(s.assists, 'передача', 'передачи', 'передач')} и ${goalsW(s.goals)}` })
-  award({ key: 'first_violin', emoji: '🎻', title: 'Первая скрипка', category: 'fun', description: 'Самая большая доля участия в голах команды (от 20 матчей)', pool: regular, by: [(s) => (s.goals + s.assists) / Math.max(1, s.teamGoals)], need: (s) => s.goals + s.assists > 0, value: (s) => `участвовал в ${pct((s.goals + s.assists) / Math.max(1, s.teamGoals))} голов команды` })
+  award({ key: 'clutch', ...AWARDS.clutch, pool: all, by: [(s) => s.decisive, (s) => -s.matches], reach: 'decisive', need: (s) => s.decisive > 0, value: (s) => cnt(s.decisive, 'решающий гол', 'решающих гола', 'решающих голов') })
+  award({ key: 'savior', ...AWARDS.savior, pool: all, by: [(s) => s.savior, (s) => -s.matches], reach: 'savior', need: (s) => s.savior > 0, value: (s) => cnt(s.savior, 'гол спас ничью', 'гола спасли ничью', 'голов спасли ничью') })
+  award({ key: 'swing', ...AWARDS.swing, pool: all, by: [(s) => s.swing], need: (s) => s.swing > 0, value: (s) => `+${n1(s.swing)} ожидаемых очка команде` })
+  award({ key: 'late_king', ...AWARDS.late_king, pool: all, by: [(s) => s.last60, (s) => s.last30], reach: 'last60', need: (s) => s.last60 > 0, value: (s) => cnt(s.last60, 'гол в последнюю минуту', 'гола в последнюю минуту', 'голов в последнюю минуту') })
+  award({ key: 'last_second', ...AWARDS.last_second, pool: all, by: [(s) => s.last30, (s) => -s.matches], reach: 'last30', need: (s) => s.last30 > 0, value: (s) => cnt(s.last30, 'гол в последние 30 секунд', 'гола в последние 30 секунд', 'голов в последние 30 секунд') })
+  award({ key: 'early', ...AWARDS.early, pool: all, by: [(s) => s.first60, (s) => -s.matches], reach: 'first60', need: (s) => s.first60 > 0, value: (s) => cnt(s.first60, 'гол в первую минуту', 'гола в первую минуту', 'голов в первую минуту') })
+  award({ key: 'opener', ...AWARDS.opener, pool: all, by: [(s) => s.opener, (s) => -s.matches], reach: 'opener', need: (s) => s.opener > 0, value: (s) => `открыл счёт ${cnt(s.opener, 'раз', 'раза', 'раз')}` })
+  award({ key: 'doubles', ...AWARDS.doubles, pool: all, by: [(s) => s.doubles, (s) => s.hattricks], reach: 'doubles', need: (s) => s.doubles > 0, value: (s) => cnt(s.doubles, 'дубль', 'дубля', 'дублей') })
+  award({ key: 'hattrick', ...AWARDS.hattrick, pool: all, by: [(s) => s.hattricks], reach: 'hattricks', need: (s) => s.hattricks > 0, value: (s) => cnt(s.hattricks, 'хет-трик', 'хет-трика', 'хет-триков') })
+  award({ key: 'finisher', ...AWARDS.finisher, pool: all, by: [(s) => s.padding, (s) => -s.matches], reach: 'padding', need: (s) => s.padding > 0, value: (s) => cnt(s.padding, 'гол при ведущей команде', 'гола при ведущей команде', 'голов при ведущей команде') })
+  award({ key: 'icebreaker', ...AWARDS.icebreaker, pool: all, by: [(s) => s.goahead, (s) => -s.matches], reach: 'goahead', need: (s) => s.goahead > 0, value: (s) => `${cnt(s.goahead, 'раз', 'раза', 'раз')} вывел вперёд` })
+  award({ key: 'altruist', ...AWARDS.altruist, pool: regular, by: [(s) => s.assists - s.goals, (s) => s.assists], need: (s) => s.assists > s.goals, value: (s) => `${cnt(s.assists, 'передача', 'передачи', 'передач')} и ${goalsW(s.goals)}` })
+  award({ key: 'first_violin', ...AWARDS.first_violin, pool: regular, by: [(s) => (s.goals + s.assists) / Math.max(1, s.teamGoals)], need: (s) => s.goals + s.assists > 0, value: (s) => `участвовал в ${pct((s.goals + s.assists) / Math.max(1, s.teamGoals))} голов команды` })
 
   // --- шуточные: командные истории
-  award({ key: 'comeback', emoji: '🔙', title: 'Король камбэков', category: 'fun', description: 'Чаще всех команда уступала, но не проиграла', pool: all, by: [(s) => s.comeback, (s) => ga(s, 'comeback'), (s) => dl(s, 'comeback')], need: (s) => s.comeback > 0, value: (s) => `${cnt(s.comeback, 'раз', 'раза', 'раз')} уступали и не проиграли` })
-  award({ key: 'blown', emoji: '🫠', title: 'Слил', category: 'fun', description: 'Чаще всех команда вела и не выиграла', pool: all, by: [(s) => s.blown, (s) => -ga(s, 'blown'), (s) => -dl(s, 'blown')], need: (s) => s.blown > 0, value: (s) => `${cnt(s.blown, 'раз', 'раза', 'раз')} вели и не выиграли` })
-  award({ key: 'notary', emoji: '📜', title: 'Нотариус', category: 'fun', description: 'Больше всех ничьих', pool: all, by: [(s) => s.dr, (s) => s.dr / s.matches, (s) => ga(s, 'dr')], need: (s) => s.dr > 0, value: (s) => `${cnt(s.dr, 'ничья', 'ничьи', 'ничьих')} из ${s.matches}` })
-  award({ key: 'boredom', emoji: '😴', title: 'Скука месяца', category: 'fun', description: 'Больше всех матчей 0:0', pool: all, by: [(s) => s.nil, (s) => s.nil / s.matches, (s) => -dl(s, 'nil')], need: (s) => s.nil > 0, value: (s) => `${matchesW(s.nil)} 0:0` })
-  award({ key: 'underdog', emoji: '🎰', title: 'Против букмекера', category: 'fun', description: 'Больше всех побед, когда шансы до матча были ниже 30%', pool: all, by: [(s) => s.underdog, (s) => ga(s, 'underdog'), (s) => dl(s, 'underdog')], need: (s) => s.underdog > 0, value: (s) => cnt(s.underdog, 'победа при шансах ниже 30%', 'победы при шансах ниже 30%', 'побед при шансах ниже 30%') })
-  award({ key: 'terminator', emoji: '🔋', title: 'Терминатор', category: 'fun', description: 'Больше всех побед во втором матче подряд', pool: all, by: [(s) => s.terminator, (s) => ga(s, 'terminator'), (s) => dl(s, 'terminator')], need: (s) => s.terminator > 0, value: (s) => cnt(s.terminator, 'победа во втором матче подряд', 'победы во втором матче подряд', 'побед во втором матче подряд') })
-  award({ key: 'exhausted', emoji: '😮‍💨', title: 'Выдохся', category: 'fun', description: 'Больше всех поражений во втором матче подряд', pool: all, by: [(s) => s.tiredLoss, (s) => -ga(s, 'tiredLoss'), (s) => -dl(s, 'tiredLoss')], need: (s) => s.tiredLoss > 0, value: (s) => cnt(s.tiredLoss, 'поражение во втором матче подряд', 'поражения во втором матче подряд', 'поражений во втором матче подряд') })
-  award({ key: 'streak', emoji: '🏃', title: 'Серия', category: 'fun', description: 'Самая длинная серия побед', pool: all, by: [(s) => s.streak, (s) => s.streakGA], need: (s) => s.streak > 1, value: (s) => cnt(s.streak, 'победа подряд', 'победы подряд', 'побед подряд') })
-  award({ key: 'punchbag', emoji: '🥊', title: 'Груша', category: 'fun', description: 'Больше всех поражений', pool: all, by: [(s) => s.l, (s) => -ga(s, 'l'), (s) => -dl(s, 'l')], need: (s) => s.l > 0, value: (s) => `${cnt(s.l, 'поражение', 'поражения', 'поражений')} из ${s.matches}` })
-  award({ key: 'starving', emoji: '🥶', title: 'Сухой паёк', category: 'fun', description: 'Чаще всех его команда не забивала (от 20 матчей)', pool: regular, by: [(s) => s.scoreless / s.matches, (s) => s.scoreless], need: (s) => s.scoreless > 0, value: (s) => `в ${s.scoreless} из ${s.matches} матчей команда не забила` })
-  award({ key: 'sleepy', emoji: '🛌', title: 'Не проснулся', category: 'fun', description: 'Меньше всех очков в первом матче турниров (от 4 турниров)', pool: all.filter((s) => s.openers >= 4), by: [(s) => -s.openerPts, (s) => s.openers], value: (s) => `${cnt(s.openerPts, 'очко', 'очка', 'очков')} в ${s.openers} первых матчах` })
-  award({ key: 'battery', emoji: '🪫', title: 'Батарейка села', category: 'fun', description: 'Сильнее всех проседает в последнем круге турнира (от 20 матчей)', pool: regular.filter((s) => s.lastM >= 8 && s.restM > 0), by: [(s) => s.restPts / s.restM - s.lastPts / s.lastM], need: (s) => s.restPts / s.restM > s.lastPts / s.lastM, value: (s) => `${n2(s.lastPts / s.lastM)} очка за матч в последнем круге против ${n2(s.restPts / s.restM)} до него` })
+  award({ key: 'comeback', ...AWARDS.comeback, pool: all, by: [(s) => s.comeback, (s) => ga(s, 'comeback'), (s) => dl(s, 'comeback')], need: (s) => s.comeback > 0, value: (s) => `${cnt(s.comeback, 'раз', 'раза', 'раз')} уступали и не проиграли` })
+  award({ key: 'blown', ...AWARDS.blown, pool: all, by: [(s) => s.blown, (s) => -ga(s, 'blown'), (s) => -dl(s, 'blown')], need: (s) => s.blown > 0, value: (s) => `${cnt(s.blown, 'раз', 'раза', 'раз')} вели и не выиграли` })
+  award({ key: 'notary', ...AWARDS.notary, pool: all, by: [(s) => s.dr, (s) => s.dr / s.matches, (s) => ga(s, 'dr')], need: (s) => s.dr > 0, value: (s) => `${cnt(s.dr, 'ничья', 'ничьи', 'ничьих')} из ${s.matches}` })
+  award({ key: 'boredom', ...AWARDS.boredom, pool: all, by: [(s) => s.nil, (s) => s.nil / s.matches, (s) => -dl(s, 'nil')], need: (s) => s.nil > 0, value: (s) => `${matchesW(s.nil)} 0:0` })
+  award({ key: 'underdog', ...AWARDS.underdog, pool: all, by: [(s) => s.underdog, (s) => ga(s, 'underdog'), (s) => dl(s, 'underdog')], need: (s) => s.underdog > 0, value: (s) => cnt(s.underdog, 'победа при шансах ниже 30%', 'победы при шансах ниже 30%', 'побед при шансах ниже 30%') })
+  award({ key: 'terminator', ...AWARDS.terminator, pool: all, by: [(s) => s.terminator, (s) => ga(s, 'terminator'), (s) => dl(s, 'terminator')], need: (s) => s.terminator > 0, value: (s) => cnt(s.terminator, 'победа во втором матче подряд', 'победы во втором матче подряд', 'побед во втором матче подряд') })
+  award({ key: 'exhausted', ...AWARDS.exhausted, pool: all, by: [(s) => s.tiredLoss, (s) => -ga(s, 'tiredLoss'), (s) => -dl(s, 'tiredLoss')], need: (s) => s.tiredLoss > 0, value: (s) => cnt(s.tiredLoss, 'поражение во втором матче подряд', 'поражения во втором матче подряд', 'поражений во втором матче подряд') })
+  award({ key: 'streak', ...AWARDS.streak, pool: all, by: [(s) => s.streak, (s) => s.streakGA], need: (s) => s.streak > 1, value: (s) => cnt(s.streak, 'победа подряд', 'победы подряд', 'побед подряд') })
+  award({ key: 'punchbag', ...AWARDS.punchbag, pool: all, by: [(s) => s.l, (s) => -ga(s, 'l'), (s) => -dl(s, 'l')], need: (s) => s.l > 0, value: (s) => `${cnt(s.l, 'поражение', 'поражения', 'поражений')} из ${s.matches}` })
+  award({ key: 'starving', ...AWARDS.starving, pool: regular, by: [(s) => s.scoreless / s.matches, (s) => s.scoreless], need: (s) => s.scoreless > 0, value: (s) => `в ${s.scoreless} из ${s.matches} матчей команда не забила` })
+  award({ key: 'sleepy', ...AWARDS.sleepy, pool: all.filter((s) => s.openers >= 4), by: [(s) => -s.openerPts, (s) => s.openers], value: (s) => `${cnt(s.openerPts, 'очко', 'очка', 'очков')} в ${s.openers} первых матчах` })
+  award({ key: 'battery', ...AWARDS.battery, pool: regular.filter((s) => s.lastM >= 8 && s.restM > 0), by: [(s) => s.restPts / s.restM - s.lastPts / s.lastM], need: (s) => s.restPts / s.restM > s.lastPts / s.lastM, value: (s) => `${n2(s.lastPts / s.lastM)} очка за матч в последнем круге против ${n2(s.restPts / s.restM)} до него` })
 
   // --- шуточные: турниры
-  award({ key: 'month_champion', emoji: '🏆', title: 'Чемпион месяца', category: 'fun', description: 'Больше всех выигранных турниров за месяц', pool: all, by: [(s) => s.titles, (s) => s.mvp, (s) => ga(s, 'titles')], need: (s) => s.titles > 0, value: (s) => `${cnt(s.titles, 'титул', 'титула', 'титулов')}${s.mvp ? ` и ${s.mvp} MVP` : ''}` })
-  award({ key: 'eternal_second', emoji: '🥈', title: 'Вечный второй', category: 'fun', description: 'Больше всех вторых мест', pool: all, by: [(s) => s.second, (s) => s.second / s.tourn, (s) => ga(s, 'second')], need: (s) => s.second > 0, value: (s) => `${cnt(s.second, 'второе место', 'вторых места', 'вторых мест')} из ${s.tourn}` })
-  award({ key: 'wooden_spoon', emoji: '🥄', title: 'Деревянная ложка', category: 'fun', description: 'Больше всех последних мест', pool: all, by: [(s) => s.last, (s) => -ga(s, 'last'), (s) => -dl(s, 'last')], need: (s) => s.last > 0, value: (s) => `${cnt(s.last, 'последнее место', 'последних места', 'последних мест')} из ${s.tourn}` })
+  award({ key: 'month_champion', ...AWARDS.month_champion, pool: all, by: [(s) => s.titles, (s) => s.mvp, (s) => ga(s, 'titles')], need: (s) => s.titles > 0, value: (s) => `${cnt(s.titles, 'титул', 'титула', 'титулов')}${s.mvp ? ` и ${s.mvp} MVP` : ''}` })
+  award({ key: 'eternal_second', ...AWARDS.eternal_second, pool: all, by: [(s) => s.second, (s) => s.second / s.tourn, (s) => ga(s, 'second')], need: (s) => s.second > 0, value: (s) => `${cnt(s.second, 'второе место', 'вторых места', 'вторых мест')} из ${s.tourn}` })
+  award({ key: 'wooden_spoon', ...AWARDS.wooden_spoon, pool: all, by: [(s) => s.last, (s) => -ga(s, 'last'), (s) => -dl(s, 'last')], need: (s) => s.last > 0, value: (s) => `${cnt(s.last, 'последнее место', 'последних места', 'последних мест')} из ${s.tourn}` })
 
   // --- шуточные: вратари
-  award({ key: 'sieve', emoji: '🕳', title: 'Решето', category: 'fun', description: 'Больше всех пропускает за матч в воротах (от 10 матчей)', pool: gkPool, by: [gkRate, (s) => s.gkConc], value: (s) => `${n2(gkRate(s))} пропущенного за матч в воротах` })
-  award({ key: 'dry', emoji: '🧱', title: 'Сухарь', category: 'fun', description: 'Самая длинная серия сухих матчей в воротах', pool: all, by: [(s) => s.cleanRun, (s) => s.gkClean], reach: 'cleanRun', need: (s) => s.cleanRun > 1, value: (s) => cnt(s.cleanRun, 'сухой матч подряд', 'сухих матча подряд', 'сухих матчей подряд') })
-  award({ key: 'gk_scorer', emoji: '🧤⚽', title: 'Вратарь-бомбардир', category: 'fun', description: 'Больше всех голов и передач, стоя в воротах весь матч', pool: all, by: [(s) => s.gkGA], reach: 'gkGA', need: (s) => s.gkGA > 0, value: (s) => `гол+пас из ворот: ${s.gkGA}` })
-  award({ key: 'keeper_for_day', emoji: '🥅', title: 'Вратарь поневоле', category: 'fun', description: 'Больше всех матчей в воротах у полевого игрока', pool: all, by: [(s) => s.gkDay], reach: 'gkDay', need: (s) => s.gkDay > 0, value: (s) => `${matchesW(s.gkDay)} в воротах` })
+  award({ key: 'sieve', ...AWARDS.sieve, pool: gkPool, by: [gkRate, (s) => s.gkConc], value: (s) => `${n2(gkRate(s))} пропущенного за матч в воротах` })
+  award({ key: 'dry', ...AWARDS.dry, pool: all, by: [(s) => s.cleanRun, (s) => s.gkClean], reach: 'cleanRun', need: (s) => s.cleanRun > 1, value: (s) => cnt(s.cleanRun, 'сухой матч подряд', 'сухих матча подряд', 'сухих матчей подряд') })
+  award({ key: 'gk_scorer', ...AWARDS.gk_scorer, pool: all, by: [(s) => s.gkGA], reach: 'gkGA', need: (s) => s.gkGA > 0, value: (s) => `гол+пас из ворот: ${s.gkGA}` })
+  award({ key: 'keeper_for_day', ...AWARDS.keeper_for_day, pool: all, by: [(s) => s.gkDay], reach: 'gkDay', need: (s) => s.gkDay > 0, value: (s) => `${matchesW(s.gkDay)} в воротах` })
 
   // --- шуточные: антинаграды
-  award({ key: 'ghost', emoji: '👻', title: 'Призрак', category: 'fun', description: 'Больше всех матчей без гола и передачи (от 20 матчей, без вратарей)', pool: field(regular), by: [(s) => s.noGA / s.matches, (s) => s.noGA], value: (s) => `${s.noGA} из ${matchesW(s.matches)} без гола и передачи` })
-  award({ key: 'invisible', emoji: '🌫', title: 'Невидимка', category: 'fun', description: 'Самая длинная серия без гола и передачи (без вратарей)', pool: field(all), by: [(s) => s.dryRun], value: (s) => `${matchesW(s.dryRun)} подряд без гола и передачи` })
-  award({ key: 'passenger', emoji: '🚌', title: 'Пассажир', category: 'fun', description: 'Команда с ним набирает больше всех, а сам почти не забивает и не отдаёт (от 20 матчей, без вратарей)', pool: field(regular).filter((s) => (s.goals + s.assists) / s.matches <= 0.15), by: [ppm], value: (s) => `${n2(ppm(s))} очка за матч у команды при ${gaW(s.goals, s.assists)}` })
-  award({ key: 'rocket_down', emoji: '📉', title: 'Ракета вниз', category: 'fun', description: 'Больше всех потерял в рейтинге за месяц (от 10 матчей)', pool: all.filter((s) => s.matches >= 10), by: [(s) => -s.delta], need: (s) => s.delta < 0, value: (s) => `${signed(s.delta)} к рейтингу` })
-  award({ key: 'lost_newbie', emoji: '🐣', title: 'Не понял, куда попал', category: 'fun', description: 'Новичок с самым большим падением рейтинга', pool: all.filter((s) => s.newbie), by: [(s) => -s.delta], need: (s) => s.delta < 0, value: (s) => `${signed(s.delta)} к рейтингу` })
-  award({ key: 'butcher', emoji: '🟨', title: 'Мясник', category: 'fun', description: 'Больше всех карточек', pool: all, by: [(s) => s.cards, (s) => -s.matches], reach: 'cards', need: (s) => s.cards > 0, value: (s) => cnt(s.cards, 'карточка', 'карточки', 'карточек') })
-  award({ key: 'rollercoaster', emoji: '🎢', title: 'Американские горки', category: 'fun', description: 'Сильнее всех скачет рейтинг от матча к матчу (от 20 матчей)', pool: regular, by: [(s) => s.absDelta / s.matches], value: (s) => `рейтинг скачет на ±${n2(s.absDelta / s.matches)} за матч` })
+  award({ key: 'ghost', ...AWARDS.ghost, pool: field(regular), by: [(s) => s.noGA / s.matches, (s) => s.noGA], value: (s) => `${s.noGA} из ${matchesW(s.matches)} без гола и передачи` })
+  award({ key: 'invisible', ...AWARDS.invisible, pool: field(all), by: [(s) => s.dryRun], value: (s) => `${matchesW(s.dryRun)} подряд без гола и передачи` })
+  award({ key: 'passenger', ...AWARDS.passenger, pool: field(regular).filter((s) => (s.goals + s.assists) / s.matches <= 0.15), by: [ppm], value: (s) => `${n2(ppm(s))} очка за матч у команды при ${gaW(s.goals, s.assists)}` })
+  award({ key: 'rocket_down', ...AWARDS.rocket_down, pool: all.filter((s) => s.matches >= 10), by: [(s) => -s.delta], need: (s) => s.delta < 0, value: (s) => `${signed(s.delta)} к рейтингу` })
+  award({ key: 'lost_newbie', ...AWARDS.lost_newbie, pool: all.filter((s) => s.newbie), by: [(s) => -s.delta], need: (s) => s.delta < 0, value: (s) => `${signed(s.delta)} к рейтингу` })
+  award({ key: 'butcher', ...AWARDS.butcher, pool: all, by: [(s) => s.cards, (s) => -s.matches], reach: 'cards', need: (s) => s.cards > 0, value: (s) => cnt(s.cards, 'карточка', 'карточки', 'карточек') })
+  award({ key: 'rollercoaster', ...AWARDS.rollercoaster, pool: regular, by: [(s) => s.absDelta / s.matches], value: (s) => `рейтинг скачет на ±${n2(s.absDelta / s.matches)} за матч` })
 
   // --- шуточные: по шансам
-  award({ key: 'lucky', emoji: '🌈', title: 'Везунчик', category: 'fun', description: 'Больше всех очков сверх ожидаемых по шансам до матча (от 20 матчей)', pool: regular, by: [(s) => s.real - s.xp], need: (s) => s.real > s.xp, value: (s) => `${cnt(s.real, 'очко', 'очка', 'очков')} при ожидаемых ${n1(s.xp)}` })
-  award({ key: 'cursed', emoji: '🐈‍⬛', title: 'Проклятый', category: 'fun', description: 'Больше всех очков недобрал до ожидаемых по шансам (от 20 матчей)', pool: regular, by: [(s) => s.xp - s.real], need: (s) => s.xp > s.real, value: (s) => `${cnt(s.real, 'очко', 'очка', 'очков')} при ожидаемых ${n1(s.xp)}` })
-  award({ key: 'sensation', emoji: '🎲', title: 'Ходячая сенсация', category: 'fun', description: 'Самые неожиданные результаты матчей по шансам до матча (от 20 матчей)', pool: regular, by: [(s) => s.surprise / s.matches], value: (s) => `неожиданность ${n2(s.surprise / s.matches)} за матч` })
-  award({ key: 'robot', emoji: '🤖', title: 'Робот', category: 'fun', description: 'Матчи заканчивались так, как ждала модель (от 20 матчей)', pool: regular, by: [(s) => -s.surprise / s.matches], value: (s) => `неожиданность ${n2(s.surprise / s.matches)} за матч` })
-  award({ key: 'miracle', emoji: '✨', title: 'Чудотворец', category: 'fun', description: 'Больше всех побед, когда шанс на победу по ходу матча падал ниже 15%', pool: all, by: [(s) => s.miracle, (s) => ga(s, 'miracle'), (s) => dl(s, 'miracle')], need: (s) => s.miracle > 0, value: (s) => cnt(s.miracle, 'победа при шансах ниже 15%', 'победы при шансах ниже 15%', 'побед при шансах ниже 15%') })
-  award({ key: 'blown_sure', emoji: '💸', title: 'Упустил верняк', category: 'fun', description: 'Чаще всех не выигрывал при шансах на победу 85% и выше', pool: all, by: [(s) => s.blownSure, (s) => -ga(s, 'blownSure'), (s) => -dl(s, 'blownSure')], need: (s) => s.blownSure > 0, value: (s) => `не выиграли при шансах 85%+: ${cnt(s.blownSure, 'раз', 'раза', 'раз')}` })
-  award({ key: 'always_ahead', emoji: '🦁', title: 'Всегда впереди', category: 'fun', description: 'Дольше всех его команда вела в счёте (от 15 матчей с таймером)', pool: all.filter((s) => s.tm >= 15), by: [(s) => s.leadT / s.tLen], value: (s) => `команда вела ${pct(s.leadT / s.tLen)} времени` })
-  award({ key: 'always_behind', emoji: '🐢', title: 'Вечно догоняющий', category: 'fun', description: 'Дольше всех его команда уступала в счёте (от 15 матчей с таймером)', pool: all.filter((s) => s.tm >= 15), by: [(s) => s.trailT / s.tLen], value: (s) => `команда уступала ${pct(s.trailT / s.tLen)} времени` })
+  award({ key: 'lucky', ...AWARDS.lucky, pool: regular, by: [(s) => s.real - s.xp], need: (s) => s.real > s.xp, value: (s) => `${cnt(s.real, 'очко', 'очка', 'очков')} при ожидаемых ${n1(s.xp)}` })
+  award({ key: 'cursed', ...AWARDS.cursed, pool: regular, by: [(s) => s.xp - s.real], need: (s) => s.xp > s.real, value: (s) => `${cnt(s.real, 'очко', 'очка', 'очков')} при ожидаемых ${n1(s.xp)}` })
+  award({ key: 'sensation', ...AWARDS.sensation, pool: regular, by: [(s) => s.surprise / s.matches], value: (s) => `неожиданность ${n2(s.surprise / s.matches)} за матч` })
+  award({ key: 'robot', ...AWARDS.robot, pool: regular, by: [(s) => -s.surprise / s.matches], value: (s) => `неожиданность ${n2(s.surprise / s.matches)} за матч` })
+  award({ key: 'miracle', ...AWARDS.miracle, pool: all, by: [(s) => s.miracle, (s) => ga(s, 'miracle'), (s) => dl(s, 'miracle')], need: (s) => s.miracle > 0, value: (s) => cnt(s.miracle, 'победа при шансах ниже 15%', 'победы при шансах ниже 15%', 'побед при шансах ниже 15%') })
+  award({ key: 'blown_sure', ...AWARDS.blown_sure, pool: all, by: [(s) => s.blownSure, (s) => -ga(s, 'blownSure'), (s) => -dl(s, 'blownSure')], need: (s) => s.blownSure > 0, value: (s) => `не выиграли при шансах 85%+: ${cnt(s.blownSure, 'раз', 'раза', 'раз')}` })
+  award({ key: 'always_ahead', ...AWARDS.always_ahead, pool: all.filter((s) => s.tm >= 15), by: [(s) => s.leadT / s.tLen], value: (s) => `команда вела ${pct(s.leadT / s.tLen)} времени` })
+  award({ key: 'always_behind', ...AWARDS.always_behind, pool: all.filter((s) => s.tm >= 15), by: [(s) => s.trailT / s.tLen], value: (s) => `команда уступала ${pct(s.trailT / s.tLen)} времени` })
 
   // --- шуточные: дни, пары, соперники
   const dayList = [...days].map(([k, v]) => ({ pid: k.split(':')[0]!, tid: k.split(':')[1]!, ...v }))
@@ -678,26 +752,26 @@ export function computeMonthAwards(L: League, month: string): AwardResult[] {
   const bestDay = [...dayList].sort((a, b) => b.ga - a.ga || a.at - b.at)
   if (bestDay[0] && bestDay[0].ga > 0)
     out.push({
-      award: 'best_day', emoji: '🎂', title: 'Лучший день', category: 'fun', description: 'Больше всех голов и передач за один турнир',
+      award: 'best_day', ...AWARDS.best_day,
       player_id: bestDay[0].pid, partner_id: null, value: `гол+пас: ${bestDay[0].ga} — ${tName(bestDay[0].tid)}`,
       runners_up: bestDay.slice(1, 3).map((x) => ({ name: name(x.pid), value: `${x.ga} — ${tName(x.tid)}` })), note: null,
     })
   const blackDay = [...dayList].sort((a, b) => a.delta - b.delta || a.at - b.at)
   if (blackDay[0] && blackDay[0].delta < 0)
     out.push({
-      award: 'black_day', emoji: '🌧', title: 'Чёрный день', category: 'fun', description: 'Самое большое падение рейтинга за один турнир',
+      award: 'black_day', ...AWARDS.black_day,
       player_id: blackDay[0].pid, partner_id: null, value: `${signed(blackDay[0].delta)} — ${tName(blackDay[0].tid)}`,
       runners_up: blackDay.slice(1, 3).map((x) => ({ name: name(x.pid), value: `${signed(x.delta)} — ${tName(x.tid)}` })), note: null,
     })
   pairAward(
-    'nemesis', '🙈', 'Неудобный соперник', 'fun', 'Больше всех встреч с одним соперником без единой победы (от 8 встреч)',
+    'nemesis',
     [...h2h].filter(([, x]) => x.w === 0 && x.n >= 8).map(([k, x]) => {
       const [a, b] = k.split('>') as [string, string]
       return { a, b, score: [x.n], value: `0 побед в ${x.n} встречах`, label: `${name(a)} против ${name(b)}` }
     }),
   )
   pairAward(
-    'favorite_victim', '🪤', 'Любимая жертва', 'fun', 'Больше всех голов одному вратарю; при равенстве — за меньшее число встреч',
+    'favorite_victim',
     [...victims].map(([k, v]) => {
       const [a, b] = k.split('>') as [string, string]
       const met = facedKeeper.get(k) ?? 1
