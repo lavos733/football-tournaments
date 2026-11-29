@@ -1801,3 +1801,82 @@ select {
     display: none;
   }
 }
+
+/* ---- награды месяца ---- */
+.award-row {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--card);
+}
+.list .award-row + .award-row {
+  border-top: 1px solid var(--line);
+}
+.award-emoji {
+  flex: none;
+  width: 28px;
+  font-size: 22px;
+  line-height: 28px;
+  text-align: center;
+}
+.award-main {
+  flex: 1;
+  min-width: 0;
+}
+.award-title {
+  font-weight: 700;
+}
+.award-winner {
+  display: block;
+  font-weight: 600;
+  color: var(--accent);
+}
+.award-value {
+  font-size: 14px;
+}
+.award-runners,
+.award-note,
+.award-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.award-note {
+  font-style: italic;
+}
+.award-more {
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: var(--card);
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.awards-month + .awards-month {
+  margin-top: 12px;
+}
+.awards-month-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 4px 6px;
+  font-weight: 700;
+}
+.awards-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.awards-status p {
+  margin: 0;
+}
+.awards-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AwardList } from '../components/AwardList'
 import { PlayerForm } from '../components/PlayerForm'
 import { RatingBadge } from '../components/RatingBadge'
 import { loadRatings } from '../lib/ratingData'
 import { Avatar, ErrorBox, Loading, Page, Section, TeamBadge } from '../components/ui'
 import { useAuth } from '../lib/auth'
-import { POSITIONS, STATUS_LABEL, ageLabel, fullName } from '../lib/format'
+import { POSITIONS, STATUS_LABEL, ageLabel, fullName, plural } from '../lib/format'
+import { monthLabel } from '../lib/monthAwards'
 import { useQuery } from '../lib/hooks'
 import { q, supabase } from '../lib/supabase'
 import { confirmAction } from '../lib/telegram'
 import { toast, toastError } from '../lib/toast'
-import type { Player, PlayerCareerStats, PlayerClaim, PlayerTournamentStats, Tournament, TournamentTeam } from '../lib/types'
+import type { MonthAward, Player, PlayerCareerStats, PlayerClaim, PlayerTournamentStats, Tournament, TournamentTeam } from '../lib/types'
 
 type PlayerRow = Player & {
   creator: { display_name: string } | null
@@ -31,7 +33,7 @@ export default function PlayerPage() {
   const [editing, setEditing] = useState(false)
 
   const { data, loading, error, reload } = useQuery(async () => {
-    const [player, history, claims, myLinked, career, perTournament, ratings] = await Promise.all([
+    const [player, history, claims, myLinked, career, perTournament, ratings, monthAwards] = await Promise.all([
       q(
         supabase
           .from('players')
@@ -51,10 +53,12 @@ export default function PlayerPage() {
       q(supabase.from('player_tournament_stats').select('*').eq('player_id', id!)),
       // рейтинг не обязателен: если не загрузился — карточка показывается без него
       loadRatings().catch(() => null),
+      loadMonthAwards(id!),
     ])
     return {
       ratings,
       awards: await loadAwards(id!),
+      monthAwards,
       career: career as PlayerCareerStats | null,
       perTournament: new Map((perTournament as PlayerTournamentStats[]).map((s) => [s.tournament_id, s])),
       player: player as PlayerRow,
@@ -172,6 +176,8 @@ export default function PlayerPage() {
       )}
 
       <CareerStats s={data.career} awards={awards} isKeeper={p.position === 'GK' || p.position === 'UNI'} />
+
+      <MonthAwards rows={data.monthAwards} />
 
       <Section title={`Турниры · ${history.length}`}>
         {history.length === 0 ? (
@@ -297,6 +303,58 @@ async function loadAwards(playerId: string): Promise<Awards> {
     // до миграции 016 полей нет — наград просто не показываем
     return { puskas: new Set(), razzie: new Set() }
   }
+}
+
+type MonthAwardRow = MonthAward & {
+  player: Pick<Player, 'first_name' | 'last_name'> | null
+  partner: Pick<Player, 'first_name' | 'last_name'> | null
+}
+
+/** Награды месяца: свои и связки, где игрок — второй в паре */
+async function loadMonthAwards(playerId: string): Promise<MonthAwardRow[]> {
+  try {
+    return await q<MonthAwardRow[]>(
+      supabase
+        .from('month_awards')
+        .select('*, player:players!month_awards_player_id_fkey(first_name, last_name), partner:players!month_awards_partner_id_fkey(first_name, last_name)')
+        .or(`player_id.eq.${playerId},and(partner_id.eq.${playerId},award.eq.duo)`)
+        .order('month', { ascending: false })
+        .order('ord'),
+    )
+  } catch {
+    // до миграции 020 таблицы нет
+    return []
+  }
+}
+
+function MonthAwards({ rows }: { rows: MonthAwardRow[] }) {
+  if (rows.length === 0) return null
+  const months = [...new Set(rows.map((r) => r.month))]
+  return (
+    <Section title={`Награды месяца · ${rows.length}`}>
+      {months.map((m) => {
+        const list = rows
+          .filter((r) => r.month === m)
+          .sort((a, b) => (a.category === b.category ? a.ord - b.ord : a.category === 'main' ? -1 : 1))
+          .map((r) => ({
+            ...r,
+            playerName: r.player ? fullName(r.player) : '—',
+            partnerName: r.partner ? fullName(r.partner) : null,
+          }))
+        return (
+          <div key={m} className="awards-month">
+            <div className="awards-month-head">
+              <span>{monthLabel(m)}</span>
+              <span className="muted small">
+                {list.length} {plural(list.length, 'награда', 'награды', 'наград')}
+              </span>
+            </div>
+            <AwardList items={list} limit={5} />
+          </div>
+        )
+      })}
+    </Section>
+  )
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {

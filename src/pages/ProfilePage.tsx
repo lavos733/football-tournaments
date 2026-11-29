@@ -79,6 +79,19 @@ export default function ProfilePage() {
         </div>
       </Section>
 
+      {isAdmin && (
+        <Section title="Администратор">
+          <Link to="/awards" className="row card">
+            <span className="award-emoji" aria-hidden>🏅</span>
+            <div className="row-main">
+              <div className="row-title">Награды месяца</div>
+              <div className="row-sub">Посмотреть расчёт и подвести итоги</div>
+            </div>
+            <span className="chevron">›</span>
+          </Link>
+        </Section>
+      )}
+
       <Section title="Мой игрок">
         {data?.me ? (
           <Link to={`/players/${data.me.id}`} className="row card">

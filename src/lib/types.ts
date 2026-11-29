@@ -182,3 +182,21 @@ export interface PlayerTournamentStats extends PlayerStats {
   team_id: string
   tournament_status: TournamentStatus
 }
+
+/** Награда месяца — снимок, сохранённый администратором (миграция 020) */
+export interface MonthAward {
+  id: string
+  month: string
+  award: string
+  ord: number
+  category: 'main' | 'fun'
+  emoji: string
+  title: string
+  description: string
+  player_id: string
+  partner_id: string | null
+  value: string
+  runners_up: { name: string; value: string }[]
+  note: string | null
+  created_at: string
+}

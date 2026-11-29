@@ -14,6 +14,7 @@ import PlayerPage from './pages/PlayerPage'
 import TeamsPage from './pages/TeamsPage'
 import TeamPage from './pages/TeamPage'
 import ProfilePage from './pages/ProfilePage'
+import MonthAwardsPage from './pages/MonthAwardsPage'
 
 export default function App() {
   const { loading, userId, error, retry } = useAuth()
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/teams/:id" element={<TeamPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/awards" element={<MonthAwardsPage />} />
         <Route path="*" element={<Navigate to="/tournaments" replace />} />
       </Routes>
       <nav className="tabbar">
