@@ -1,7 +1,7 @@
 import { RATING_START, computeRatings, type PlayerRating } from './rating'
 import type { League } from './review'
 import { q, supabase } from './supabase'
-import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, Player, RosterEntry, Tournament, TournamentTeam } from './types'
+import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, MatchSub, Player, RosterEntry, Tournament, TournamentTeam } from './types'
 
 export interface RatingsData {
   ratings: Map<string, PlayerRating>
@@ -21,7 +21,7 @@ export async function loadRatings(): Promise<RatingsData> {
 
 /** Вся история лиги (турниры, составы, матчи, события) и рассчитанные рейтинги — для рейтинга и рецензий. */
 export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }> {
-  const [players, tournaments, teams, roster, matches, events, goalkeepers, absences, gkChanges] = await Promise.all([
+  const [players, tournaments, teams, roster, matches, events, goalkeepers, absences, gkChanges, bench, subs] = await Promise.all([
     q<Pick<Player, 'id' | 'first_name' | 'last_name' | 'position'>[]>(supabase.from('players').select('id, first_name, last_name, position')),
     // «*»: поля наград (миграция 016) могут ещё отсутствовать — тогда награды просто не учитываются
     q<Tournament[]>(supabase.from('tournaments').select('*')),
@@ -35,6 +35,9 @@ export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }
     q<{ match_id: string; player_id: string }[]>(supabase.from('match_absences').select('match_id, player_id')),
     // до миграции 013 таблицы нет — считаем без замен вратаря
     all<MatchGkChange>((a, b) => supabase.from('match_gk_changes').select('*').order('id').range(a, b)).catch(() => []),
+    // до миграции 018 таблиц нет — считаем без замен полевых
+    all<{ match_id: string; player_id: string }>((a, b) => supabase.from('match_bench').select('match_id, player_id').order('match_id').range(a, b)).catch(() => []),
+    all<MatchSub>((a, b) => supabase.from('match_subs').select('*').order('id').range(a, b)).catch(() => []),
   ])
   return {
     players,
@@ -43,7 +46,7 @@ export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }
     roster,
     matches,
     events,
-    ratings: computeRatings({ players, tournaments, roster, matches, events, goalkeepers, gkChanges, absences }),
+    ratings: computeRatings({ players, tournaments, roster, matches, events, goalkeepers, gkChanges, absences, bench, subs }),
   }
 }
 

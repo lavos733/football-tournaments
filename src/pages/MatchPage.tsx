@@ -11,7 +11,7 @@ import { beepFinal, beepReturn } from '../lib/sound'
 import { SUSPENSION_SECONDS, elapsedSeconds, suspensions, type Suspension } from '../lib/suspensions'
 import { confirmAction, guardClosing, haptic } from '../lib/telegram'
 import { toast, toastError } from '../lib/toast'
-import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, MatchStatus, Player, RosterEntry, Tournament, TournamentTeam } from '../lib/types'
+import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, MatchStatus, MatchSub, Player, RosterEntry, Tournament, TournamentTeam } from '../lib/types'
 
 type Entry = RosterEntry & { player: Player }
 type EventKind = 'goal' | 'yellow' | 'red'
@@ -34,11 +34,13 @@ export default function MatchPage() {
   const [editing, setEditing] = useState<MatchEvent | null>(null)
   // замена вратаря: время фиксируется в момент нажатия кнопки
   const [changingGk, setChangingGk] = useState<{ teamId: string; second: number | null } | null>(null)
+  // замена полевого: сначала кто уходит (out), потом кто выходит; время — в момент нажатия кнопки
+  const [subbing, setSubbing] = useState<{ teamId: string; second: number | null; out: string | null } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const { data, loading, error, reload } = useQuery(async () => {
     const sent = Date.now()
-    const [m, t, judges, teams, roster, events, gks, absences, schedule, serverNow, tournamentGks, gkChanges] = await Promise.all([
+    const [m, t, judges, teams, roster, events, gks, absences, schedule, serverNow, tournamentGks, gkChanges, bench, subs] = await Promise.all([
       q(supabase.from('matches').select('*').eq('id', matchId!).single()),
       q(supabase.from('tournaments').select('*').eq('id', id!).single()),
       q(supabase.from('tournament_judges').select('profile_id').eq('tournament_id', id!)),
@@ -58,6 +60,9 @@ export default function MatchPage() {
       ),
       // до миграции 013 таблицы нет — страница работает без замен
       q(supabase.from('match_gk_changes').select('*').eq('match_id', matchId!).order('created_at')).catch(() => []),
+      // до миграции 018 таблиц нет — страница работает без запасных и замен полевых
+      q(supabase.from('match_bench').select('player_id').eq('match_id', matchId!)).catch(() => []),
+      q(supabase.from('match_subs').select('*').eq('match_id', matchId!).order('created_at')).catch(() => []),
     ])
     // насколько часы телефона расходятся с сервером
     const clockSkew = serverNow ? new Date(serverNow as string).getTime() - (sent + Date.now()) / 2 : 0
@@ -73,6 +78,8 @@ export default function MatchPage() {
       schedule: schedule as Pick<Match, 'id' | 'status' | 'home_team_id' | 'away_team_id'>[],
       tournamentGks: tournamentGks as unknown as MatchGoalkeeper[],
       gkChanges: gkChanges as MatchGkChange[],
+      bench: new Set((bench as { player_id: string }[]).map((b) => b.player_id)),
+      subs: subs as MatchSub[],
       clockSkew,
     }
     // зрители видят счёт и таймер без перезахода: идущий матч — чаще, остальные матчи турнира — реже
@@ -90,7 +97,7 @@ export default function MatchPage() {
   if (loading && !data) return <Page title="Матч" back={back}><Loading /></Page>
   if (error || !data) return <Page title="Матч" back={back}><ErrorBox text={error ?? 'Не найдено'} onRetry={reload} /></Page>
 
-  const { m, t, events, gks, absent, gkChanges } = data
+  const { m, t, events, gks, absent, gkChanges, bench, subs } = data
   const home = data.teams.find((x) => x.id === m.home_team_id)!
   const away = data.teams.find((x) => x.id === m.away_team_id)!
   const canEdit = t.status === 'active' && (t.created_by === userId || data.judges.includes(userId!))
@@ -106,6 +113,15 @@ export default function MatchPage() {
   const homeRoster = rosterOf(home.id)
   const awayRoster = rosterOf(away.id)
   const played = (r: Entry[]) => r.filter((e) => !absent.has(e.player_id))
+  /** Кто сейчас на поле: стартовый состав (игравшие без запасных) с учётом замен */
+  const onPitch = (teamId: string): Set<string> => {
+    const on = new Set(played(rosterOf(teamId)).filter((r) => !bench.has(r.player_id)).map((r) => r.player_id))
+    for (const s of subs.filter((x) => x.team_id === teamId)) {
+      on.delete(s.player_out)
+      on.add(s.player_in)
+    }
+    return on
+  }
   const entryById = new Map(data.roster.map((r) => [r.player_id, r]))
   const nameOf = (pid: string | null) => {
     if (!pid) return 'Автор неизвестен'
@@ -242,34 +258,53 @@ export default function MatchPage() {
         : q(supabase.from('match_goalkeepers').delete().eq('match_id', m.id).eq('team_id', teamId)),
     )
 
-  const toggleAbsent = (playerId: string) =>
-    run(() =>
-      absent.has(playerId)
-        ? q(supabase.from('match_absences').delete().eq('match_id', m.id).eq('player_id', playerId))
-        : q(supabase.from('match_absences').insert({ match_id: m.id, player_id: playerId })),
-    )
+  /** Статус в составе по кругу: в старте → запас → не играл → в старте */
+  const cycleLineup = (playerId: string) =>
+    run(async () => {
+      if (absent.has(playerId)) await q(supabase.from('match_absences').delete().eq('match_id', m.id).eq('player_id', playerId))
+      else if (bench.has(playerId)) {
+        await q(supabase.from('match_bench').delete().eq('match_id', m.id).eq('player_id', playerId))
+        await q(supabase.from('match_absences').insert({ match_id: m.id, player_id: playerId }))
+      } else await q(supabase.from('match_bench').insert({ match_id: m.id, player_id: playerId }))
+    })
+
+  /** Замена: если уходит тот, кто стоит в воротах, вышедший встаёт в ворота */
+  const addSub = (teamId: string, out: string, inn: string, second: number | null) =>
+    run(async () => {
+      await q(supabase.from('match_subs').insert({ match_id: m.id, team_id: teamId, player_out: out, player_in: inn, match_second: second }))
+      if (currentKeeper(teamId) === out)
+        await q(supabase.from('match_gk_changes').insert({ match_id: m.id, team_id: teamId, player_id: inn, match_second: second }))
+    })
+
+  const removeSub = (s: MatchSub) =>
+    run(async () => {
+      if (!(await confirmAction('Удалить замену?'))) return
+      await q(supabase.from('match_subs').delete().eq('id', s.id))
+    })
 
   // лента: события и замены вратаря в порядке записи; счёт по ходу матча
   let h = 0
   let a = 0
   const keeperNow = new Map(gks.map((g) => [g.team_id, g.player_id]))
   const timeline = [
-    ...events.map((ev) => ({ at: ev.created_at, ev, gk: null })),
-    ...gkChanges.map((c) => ({ at: c.created_at, ev: null, gk: c })),
+    ...events.map((ev) => ({ at: ev.created_at, ev, gk: null, sub: null })),
+    ...gkChanges.map((c) => ({ at: c.created_at, ev: null, gk: c, sub: null })),
+    ...subs.map((s) => ({ at: s.created_at, ev: null, gk: null, sub: s })),
   ]
     .sort((x, y) => x.at.localeCompare(y.at))
     .map((item) => {
+      if (item.sub) return { key: item.sub.id, sub: item.sub, gk: null, prev: null, ev: null, score: '' }
       if (item.gk) {
         const prev = keeperNow.get(item.gk.team_id) ?? null
         keeperNow.set(item.gk.team_id, item.gk.player_id)
-        return { key: item.gk.id, gk: item.gk, prev, ev: null, score: '' }
+        return { key: item.gk.id, sub: null, gk: item.gk, prev, ev: null, score: '' }
       }
       const ev = item.ev!
       if (ev.type === 'goal' || ev.type === 'own_goal') {
         if (ev.team_id === home.id) h++
         else a++
       }
-      return { key: ev.id, ev, gk: null, prev: null, score: `${h}:${a}` }
+      return { key: ev.id, ev, sub: null, gk: null, prev: null, score: `${h}:${a}` }
     })
 
   const played_ = m.status !== 'scheduled'
@@ -341,6 +376,13 @@ export default function MatchPage() {
                 >
                   🧤
                 </button>
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setSubbing({ teamId: team.id, second: elapsedNow(), out: null })}
+                  aria-label="Замена игрока"
+                >
+                  🔄
+                </button>
               </div>
             </div>
           ))}
@@ -401,7 +443,24 @@ export default function MatchPage() {
             <div className="card state">Пока без событий</div>
           ) : (
             <div className="list card">
-              {timeline.map(({ key, ev, gk, prev, score }) => {
+              {timeline.map(({ key, ev, gk, sub, prev, score }) => {
+                if (sub) {
+                  return (
+                    <div key={key} className={`event ${sub.team_id === home.id ? 'event-home' : 'event-away'}`}>
+                      {sub.match_second != null && <span className="event-time">{eventTime(sub.match_second)}</span>}
+                      <span className="event-icon">🔄</span>
+                      <div className="event-main">
+                        <div className="event-title">{nameOf(sub.player_in)}</div>
+                        <div className="event-sub">вышел вместо: {nameOf(sub.player_out)}</div>
+                      </div>
+                      {canAddEvents && (
+                        <button className="icon-btn" onClick={() => removeSub(sub)} aria-label="Удалить замену">
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  )
+                }
                 if (gk) {
                   return (
                     <div key={key} className={`event ${gk.team_id === home.id ? 'event-home' : 'event-away'}`}>
@@ -489,31 +548,111 @@ export default function MatchPage() {
       </Section>
 
       <Section title="Составы">
-        {canEdit && <p className="muted small">По умолчанию сыграла вся заявка. Снимите галочку с тех, кто не играл.</p>}
+        {canEdit && <p className="muted small">По умолчанию вся заявка в старте. Нажмите на статус, чтобы отметить запасного или того, кто не играл.</p>}
         <div className="lineups">
           {[
             { team: home, list: homeRoster },
             { team: away, list: awayRoster },
-          ].map(({ team, list }) => (
+          ].map(({ team, list }) => {
+            const pitchNow = onPitch(team.id)
+            return (
             <div key={team.id} className="card lineup">
               <div className="lineup-head">
                 <TeamBadge color={team.color} /> {team.name}
               </div>
               {list.map((r) => {
                 const isAbsent = absent.has(r.player_id)
+                const isBench = !isAbsent && bench.has(r.player_id)
+                const status = isAbsent ? 'не играл' : isBench ? 'запас' : 'старт'
+                const now = m.status === 'live' && !isAbsent && subs.some((s) => s.team_id === team.id) ? (pitchNow.has(r.player_id) ? '🟢' : '') : ''
                 return (
-                  <label key={r.player_id} className={`lineup-row ${isAbsent ? 'absent' : ''}`}>
-                    {canEdit && <input type="checkbox" checked={!isAbsent} onChange={() => toggleAbsent(r.player_id)} disabled={busy} />}
+                  <div key={r.player_id} className={`lineup-row ${isAbsent ? 'absent' : ''} ${isBench ? 'bench' : ''}`}>
                     <span className="lineup-num">{r.number ?? '–'}</span>
-                    <span className="lineup-name">{fullName(r.player)}</span>
-                    {r.player.position && <span className="muted small">{POS_SHORT[r.player.position]}</span>}
-                  </label>
+                    <span className="lineup-name">
+                      {now && <span title="Сейчас на поле">{now} </span>}
+                      {fullName(r.player)}
+                    </span>
+                    {canEdit ? (
+                      <button type="button" className={`lineup-status lineup-status-${isAbsent ? 'absent' : isBench ? 'bench' : 'start'}`} onClick={() => cycleLineup(r.player_id)} disabled={busy}>
+                        {status}
+                      </button>
+                    ) : (
+                      isBench && <span className="muted small">запас</span>
+                    )}
+                  </div>
                 )
               })}
+              {canEdit && (() => {
+                const starters = played(list).filter((r) => !bench.has(r.player_id)).length
+                return starters > t.format ? (
+                  <div className="lineup-warn">В старте {starters}, а по формату {t.format} — отметьте запасных</div>
+                ) : null
+              })()}
             </div>
-          ))}
+            )
+          })}
         </div>
       </Section>
+
+      {subbing && (
+        <Sheet open title="Замена игрока" onClose={() => setSubbing(null)}>
+          {(() => {
+            const team = subbing.teamId === home.id ? home : away
+            const on = onPitch(team.id)
+            const squad = played(team.id === home.id ? homeRoster : awayRoster)
+            const keeper = currentKeeper(team.id)
+            const list = subbing.out ? squad.filter((r) => !on.has(r.player_id)) : squad.filter((r) => on.has(r.player_id))
+            return (
+              <>
+                <p className="muted small">
+                  {team.name}
+                  {subbing.second != null && ` · ${eventTime(subbing.second)}`} ·{' '}
+                  {subbing.out ? (
+                    <>
+                      уходит {nameOf(subbing.out)}
+                      {subbing.out === keeper && ' (вратарь — вышедший встанет в ворота)'}. Кто выходит?
+                    </>
+                  ) : (
+                    'кто уходит с поля?'
+                  )}
+                </p>
+                {list.length === 0 ? (
+                  <p className="muted">{subbing.out ? 'На скамейке никого. Отметьте запасных в блоке «Составы».' : 'На поле никого не осталось.'}</p>
+                ) : (
+                  <div className="list">
+                    {list.map((r) => (
+                      <button
+                        key={r.player_id}
+                        type="button"
+                        className="row"
+                        onClick={() => {
+                          if (!subbing.out) return setSubbing({ ...subbing, out: r.player_id })
+                          const { teamId, second, out } = subbing
+                          setSubbing(null)
+                          addSub(teamId, out, r.player_id, second)
+                        }}
+                      >
+                        <Avatar src={r.player.photo_url} name={fullName(r.player)} size={32} />
+                        <div className="row-main">
+                          <div className="row-title">{fullName(r.player)}</div>
+                          <div className="row-sub">
+                            {[r.player.position && POS_SHORT[r.player.position], r.player_id === keeper && 'в воротах'].filter(Boolean).join(' · ')}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {subbing.out && (
+                  <button className="btn btn-ghost btn-block" onClick={() => setSubbing({ ...subbing, out: null })}>
+                    ← Выбрать другого
+                  </button>
+                )}
+              </>
+            )
+          })()}
+        </Sheet>
+      )}
 
       {adding && (
         <EventSheet

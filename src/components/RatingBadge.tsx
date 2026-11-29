@@ -137,6 +137,7 @@ function resultWord(c: RatingChange) {
 /** Короткие причины изменения: что дало результат матча и личная игра */
 function reasons(c: RatingChange): string[] {
   const out: string[] = []
+  if (c.pitch_share != null && c.pitch_share < 0.99) out.push(`на поле ${Math.round(c.pitch_share * 100)}% матча`)
   if (c.gk_share >= 0.99) out.push(c.gk_conceded === 0 ? 'в воротах, сухой матч' : `в воротах, пропущено ${c.gk_conceded}`)
   else if (c.gk_share > 0)
     out.push(`в воротах ${Math.round(c.gk_share * 100)}% матча, пропущено ${c.gk_conceded}`)

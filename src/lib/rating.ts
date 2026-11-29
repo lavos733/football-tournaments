@@ -1,6 +1,6 @@
 // Рейтинг игрока (OVR 50–99) по системе ELO: командная часть + личный вклад по позиции.
 // Считается целиком из истории завершённых матчей — отдельно нигде не хранится.
-import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, Player, Position, RosterEntry, Tournament } from './types'
+import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, MatchSub, Player, Position, RosterEntry, Tournament } from './types'
 
 /** Роль, в которой игрок оценивается в конкретном матче */
 export type MatchRole = 'GK' | 'DEF' | 'MID' | 'FWD'
@@ -66,6 +66,8 @@ export interface RatingChange {
   /** доля матча в воротах (0–1) и пропущено за это время */
   gk_share: number
   gk_conceded: number
+  /** доля матча на поле, 0–1 (меньше 1 — были замены) */
+  pitch_share: number
 }
 
 export interface TournamentBonus {
@@ -98,6 +100,9 @@ export interface RatingInput {
   goalkeepers: MatchGoalkeeper[]
   /** замены вратаря по ходу матча */
   gkChanges?: MatchGkChange[]
+  /** кто начал матч на скамейке и замены полевых (миграция 018) */
+  bench?: { match_id: string; player_id: string }[]
+  subs?: MatchSub[]
   absences: { match_id: string; player_id: string }[]
 }
 
@@ -157,6 +162,60 @@ export function keeperSpells(
   return out
 }
 
+export interface PitchTime {
+  /** доля матча на поле, 0–1 */
+  share: number
+  /** пропущено командой, пока игрок был на поле */
+  conceded: number
+}
+
+/**
+ * Кто сколько был на поле и сколько команда пропустила за это время.
+ * Стартуют все игравшие, кроме запасных; дальше — замены по порядку записи.
+ * Время замены — по таймеру; если его нет, замены считаются равномерно распределёнными по матчу,
+ * а голы относятся к отрезку по порядку записи (как у вратарей).
+ */
+export function pitchTimes(
+  m: Pick<Match, 'id' | 'timer_left'>,
+  teamId: string,
+  matchSeconds: number,
+  lineup: string[],
+  bench: Set<string>,
+  subs: MatchSub[],
+  events: MatchEvent[],
+): Map<string, PitchTime> {
+  const list = subs.filter((s) => s.match_id === m.id && s.team_id === teamId).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const len = m.timer_left == null ? null : matchSeconds - m.timer_left
+  const timed = len != null && len > 0 && list.every((s) => s.match_second != null)
+  const total = timed ? len! : 1
+  // границы отрезков: начало, каждая замена, конец
+  const cuts = list.map((s, i) => (timed ? Math.min(s.match_second!, total) : (i + 1) / (list.length + 1)))
+  const against = events.filter((e) => (e.type === 'goal' || e.type === 'own_goal') && e.team_id !== teamId)
+  const segmentOf = (e: MatchEvent) =>
+    timed && e.match_second != null
+      ? list.filter((s) => s.match_second! <= e.match_second!).length
+      : list.filter((s) => s.created_at <= e.created_at).length
+
+  const on = new Set(lineup.filter((p) => !bench.has(p)))
+  const out = new Map<string, PitchTime>(lineup.map((p) => [p, { share: 0, conceded: 0 }]))
+  for (let i = 0; i <= list.length; i++) {
+    const from = i === 0 ? 0 : cuts[i - 1]!
+    const to = i === list.length ? total : cuts[i]!
+    const goals = against.filter((e) => segmentOf(e) === i).length
+    for (const p of on) {
+      const pt = out.get(p) ?? { share: 0, conceded: 0 }
+      out.set(p, { share: pt.share + Math.max(0, to - from) / total, conceded: pt.conceded + goals })
+    }
+    const s = list[i]
+    if (s) {
+      on.delete(s.player_out)
+      on.add(s.player_in)
+    }
+  }
+  for (const [p, pt] of out) out.set(p, { ...pt, share: Math.min(1, pt.share) })
+  return out
+}
+
 export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
   const out = new Map<string, PlayerRating>()
   const get = (id: string) => {
@@ -171,6 +230,9 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
   const absent = new Set(input.absences.map((a) => `${a.match_id}:${a.player_id}`))
   const keeper = new Map(input.goalkeepers.map((g) => [`${g.match_id}:${g.team_id}`, g.player_id]))
   const gkChanges = input.gkChanges ?? []
+  const subs = input.subs ?? []
+  const bench = new Set((input.bench ?? []).map((b) => `${b.match_id}:${b.player_id}`))
+  const subbed = new Set(subs.map((s) => s.match_id))
   const eventsBy = new Map<string, MatchEvent[]>()
   input.events.forEach((e) => eventsBy.set(e.match_id, [...(eventsBy.get(e.match_id) ?? []), e]))
 
@@ -201,9 +263,23 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
       const sides = [
         { team: m.home_team_id, gf: m.home_score!, ga: m.away_score! },
         { team: m.away_team_id, gf: m.away_score!, ga: m.home_score! },
-      ].map((s) => ({ ...s, lineup: rosterOf(s.team).filter((p) => !absent.has(`${m.id}:${p}`)) }))
-      const avgOf = (ids: string[]) => avg(ids.map((id) => get(id).rating))
-      const avgs = sides.map((s) => avgOf(s.lineup))
+      ].map((s) => {
+        const squad = rosterOf(s.team).filter((p) => !absent.has(`${m.id}:${p}`))
+        // без запасных и замен все игравшие — весь матч на поле (так было до миграции 018)
+        const hasSubs = subbed.has(m.id) || squad.some((p) => bench.has(`${m.id}:${p}`))
+        const time = hasSubs
+          ? pitchTimes(m, s.team, t.match_minutes * 60, squad, new Set(squad.filter((p) => bench.has(`${m.id}:${p}`))), subs, evs)
+          : null
+        const share = (p: string) => (time ? time.get(p)?.share ?? 0 : 1)
+        return { ...s, time, share, lineup: squad.filter((p) => share(p) > 0) }
+      })
+      // сила состава — средний рейтинг с весом по времени на поле (без замен — обычное среднее)
+      const avgOf = (s: (typeof sides)[number]) => {
+        if (!s.time) return avg(s.lineup.map((id) => get(id).rating))
+        const w = s.lineup.reduce((sum, id) => sum + s.share(id), 0)
+        return w > 0 ? s.lineup.reduce((sum, id) => sum + get(id).rating * s.share(id), 0) / w : RATING_START
+      }
+      const avgs = sides.map(avgOf)
       const minutes = t.match_minutes ?? 10
       const baselineGA = (gaSum / gaMinutes) * minutes
       const pClean = cleanSum / teamMatches
@@ -222,13 +298,16 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
 
         for (const pid of s.lineup) {
           const pr = get(pid)
-          // в воротах — долю матча f, в поле — остальное; веса смешиваются пропорционально
+          // p — доля матча на поле (меньше 1 — были замены); в воротах — долю матча f, в поле — p − f;
+          // веса ролей смешиваются пропорционально времени, командная часть и ожидания масштабируются на p
+          const p = s.share(pid)
           const spell = spells.get(pid)
-          const f = spell?.share ?? 0
+          const f = Math.min(spell?.share ?? 0, p)
+          const fRel = f / p
           const field = ROLE[fieldRole(position.get(pid) ?? null)]
           const gkw = ROLE.GK
-          const mix = (k: 'team' | 'goal' | 'assist') => f * gkw[k] + (1 - f) * field[k]
-          const role: MatchRole = f >= 0.5 ? 'GK' : fieldRole(position.get(pid) ?? null)
+          const mix = (k: 'team' | 'goal' | 'assist') => fRel * gkw[k] + (1 - fRel) * field[k]
+          const role: MatchRole = fRel >= 0.5 ? 'GK' : fieldRole(position.get(pid) ?? null)
           const goals = evs.filter((e) => e.type === 'goal' && e.player_id === pid).length
           const assists = evs.filter((e) => e.type === 'goal' && e.assist_player_id === pid).length
           const own = evs.filter((e) => e.type === 'own_goal' && e.player_id === pid).length
@@ -240,20 +319,29 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
           const attack = ATTACK_BOOST * (mix('goal') * goals + mix('assist') * assists)
           // оборона в поле — по пропущенным командой; в воротах — по пропущенным за свой отрезок
           // сухой матч — относительно того, как часто команды вообще играют на ноль: иначе рейтинг всех растёт
-          const fieldDefense = field.conceded * (baselineGA - s.ga) + field.clean * ((s.ga === 0 ? 1 : 0) - pClean)
           const gkConceded = spell?.conceded ?? 0
+          let fieldDefense: number
+          if (p >= 1) fieldDefense = (1 - f) * (field.conceded * (baselineGA - s.ga) + field.clean * ((s.ga === 0 ? 1 : 0) - pClean))
+          else {
+            // был на поле часть матча: пропущенные за своё время в поле (вне ворот), сухой — если отыграл в поле хотя бы полматча
+            const fieldShare = p - f
+            const gaField = Math.max(0, (s.time?.get(pid)?.conceded ?? 0) - gkConceded)
+            fieldDefense =
+              field.conceded * (fieldShare * baselineGA - gaField) +
+              (fieldShare >= 0.5 ? field.clean * fieldShare * ((gaField === 0 ? 1 : 0) - pClean) : 0)
+          }
           const gkDefense =
             f > 0
               ? gkw.conceded * (f * baselineGA - gkConceded) + (f >= 0.5 ? gkw.clean * f * ((gkConceded === 0 ? 1 : 0) - pClean) : 0)
               : 0
-          const defense = (1 - f) * fieldDefense + gkDefense
+          const defense = fieldDefense + gkDefense
           // ожидаемый вклад — средние голы и передачи игрока той же роли за матч такой длины
           const fr = fieldRole(position.get(pid) ?? null)
-          const expectedAttack = ATTACK_BOOST * ((1 - f) * expAttack(fr, field, minutes) + f * expAttack('GK', gkw, minutes))
-          played.push([role, goals, assists, minutes])
+          const expectedAttack = ATTACK_BOOST * ((p - f) * expAttack(fr, field, minutes) + f * expAttack('GK', gkw, minutes))
+          played.push([role, goals, assists, minutes * p])
           const oppFactor = clamp(Math.pow(10, (oppAvg - pr.rating) / (2 * SCALE)), 0.6, 1.6)
           const personal = K_PERSONAL * (attack - expectedAttack + defense) * (attack - expectedAttack + defense > 0 ? oppFactor : 1 / oppFactor)
-          const team = teamBase * mix('team')
+          const team = teamBase * mix('team') * p
           const penalties = PENALTY.yellow * yellow + PENALTY.red * red + PENALTY.own_goal * own
 
           const calibration = pr.matches < CALIBRATION_MATCHES ? 1 + (CALIBRATION_BOOST - 1) * (1 - pr.matches / CALIBRATION_MATCHES) : 1
@@ -265,7 +353,7 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
             result: score === 1 ? 'W' : score === 0.5 ? 'D' : 'L',
             goals_for: s.gf, goals_against: s.ga, goals, assists,
             team_avg: teamAvg, opp_avg: oppAvg, calibration,
-            gk_share: f, gk_conceded: gkConceded,
+            gk_share: f, gk_conceded: gkConceded, pitch_share: p,
           }])
         }
       })

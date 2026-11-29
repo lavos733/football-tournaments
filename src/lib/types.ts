@@ -132,6 +132,17 @@ export interface MatchGoalkeeper {
   player_id: string
 }
 
+/** Замена полевого игрока: player_out ушёл с поля, player_in вышел на match_second секунде (миграция 018) */
+export interface MatchSub {
+  id: string
+  match_id: string
+  team_id: string
+  player_out: string
+  player_in: string
+  match_second: number | null
+  created_at: string
+}
+
 /** Замена вратаря по ходу матча: player_id встал в ворота на match_second секунде */
 export interface MatchGkChange {
   id: string
