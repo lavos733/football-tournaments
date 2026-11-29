@@ -1763,3 +1763,41 @@ select {
   color: var(--danger);
   font-variant-numeric: tabular-nums;
 }
+
+/* общий зачёт: узкие колонки мест, имя сжимается и обрезается — таблица помещается в экран */
+.series-points .name-col {
+  width: 100%;
+  max-width: 0;
+}
+.series-points .team-cell-name {
+  max-width: none;
+}
+.series-points th.pc,
+.series-points td.pc {
+  padding-left: 1px;
+  padding-right: 1px;
+  min-width: 20px;
+}
+.series-points th.pc {
+  font-size: 13px;
+}
+.pc-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--muted-bg);
+}
+.pc-zero {
+  color: var(--muted);
+  opacity: 0.5;
+}
+@media (max-width: 359px) {
+  .series-points .team-cell .avatar {
+    display: none;
+  }
+}

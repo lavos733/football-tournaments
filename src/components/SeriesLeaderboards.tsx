@@ -23,16 +23,30 @@ function PlayerCell({ id, players }: { id: string; players: Players }) {
   )
 }
 
-/** Рейтинг серии: 3 очка за 1-е место команды игрока, 2 — за 2-е, 1 — за 3-е. */
+const MEDALS = ['🥇', '🥈', '🥉']
+
+/** Сравнение по местам: больше первых, потом больше вторых и т. д. */
+const byPlaces = (a: number[], b: number[]) => {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (b[i] ?? 0) - (a[i] ?? 0)
+    if (d) return d
+  }
+  return 0
+}
+
+/** Рейтинг серии: за место команды игрока — по числу команд (из 4: 4/3/2/1, из 3: 3/2/1). */
 export function PointsLeaderboard({ rows, players }: { rows: SeriesPointsRow[]; players: Players }) {
   const [sort, setSort] = useState<'total' | 'avg'>('total')
 
   const sorted = useMemo(() => {
     const list = rows.filter((r) => r.tournaments > 0)
     return sort === 'total'
-      ? list.sort((a, b) => b.points - a.points || avg(b.points, b.tournaments) - avg(a.points, a.tournaments) || b.first - a.first)
+      ? list.sort((a, b) => b.points - a.points || avg(b.points, b.tournaments) - avg(a.points, a.tournaments) || byPlaces(a.places, b.places))
       : list.sort((a, b) => avg(b.points, b.tournaments) - avg(a.points, a.tournaments) || b.tournaments - a.tournaments || b.points - a.points)
   }, [rows, sort])
+
+  // столько колонок мест, сколько команд было в самом большом турнире зачёта (не меньше трёх)
+  const placeCols = Math.max(3, ...rows.map((r) => r.places.length))
 
   if (sorted.length === 0) return <div className="card state">Очки появятся, когда в зачёте будет хотя бы один завершённый турнир</div>
 
@@ -49,15 +63,17 @@ export function PointsLeaderboard({ rows, players }: { rows: SeriesPointsRow[]; 
         />
       </div>
       <div className="card table-wrap">
-        <table className="standings players-table">
+        <table className="standings players-table series-points">
           <thead>
             <tr>
               <th>#</th>
               <th className="left">Игрок</th>
               <th>Т</th>
-              <th>🥇</th>
-              <th>🥈</th>
-              <th>🥉</th>
+              {Array.from({ length: placeCols }, (_, i) => (
+                <th key={i} className="pc">
+                  {MEDALS[i] ?? <span className="pc-num">{i + 1}</span>}
+                </th>
+              ))}
               <th>О</th>
               <th>Ср</th>
             </tr>
@@ -68,13 +84,15 @@ export function PointsLeaderboard({ rows, players }: { rows: SeriesPointsRow[]; 
                 <td>
                   <span className={`place ${i === 0 ? 'place-1' : ''}`}>{i + 1}</span>
                 </td>
-                <td className="left">
+                <td className="left name-col">
                   <PlayerCell id={r.player_id} players={players} />
                 </td>
                 <td>{r.tournaments}</td>
-                <td>{r.first || ''}</td>
-                <td>{r.second || ''}</td>
-                <td>{r.third || ''}</td>
+                {Array.from({ length: placeCols }, (_, i) => (
+                  <td key={i} className="pc">
+                    {r.places[i] || <span className="pc-zero">·</span>}
+                  </td>
+                ))}
                 <td className={sort === 'total' ? 'pts' : ''}>{r.points}</td>
                 <td className={`nowrap ${sort === 'avg' ? 'pts' : ''}`}>{fmt(avg(r.points, r.tournaments))}</td>
               </tr>
@@ -83,7 +101,7 @@ export function PointsLeaderboard({ rows, players }: { rows: SeriesPointsRow[]; 
         </table>
       </div>
       <p className="muted small">
-        За место команды в турнире: 1-е — 3 очка, 2-е — 2, 3-е — 1. Учитываются завершённые турниры. Т — турниров сыграно, Ср — очков в среднем за турнир.
+        За место команды в турнире: из 4 команд 1-е — 4 очка, 2-е — 3, 3-е — 2, 4-е — 1; из 3 команд — 3, 2 и 1. Учитываются завершённые турниры. Т — турниров сыграно, Ср — очков в среднем за турнир.
       </p>
     </>
   )
