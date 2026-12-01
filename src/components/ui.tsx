@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { inTelegram, tg } from '../lib/telegram'
+import { tg, tgApi } from '../lib/telegram'
 import { TEAM_COLORS } from '../lib/format'
 
 /** Экран: шапка (заголовок, «назад», действия) + содержимое. */
@@ -8,7 +8,7 @@ export function Page({ title, back, actions, children }: { title: string; back?:
   const nav = useNavigate()
 
   useEffect(() => {
-    if (!back || !inTelegram || !tg) return
+    if (!back || !tgApi || !tg) return
     const go = () => nav(back)
     tg.BackButton.show()
     tg.BackButton.onClick(go)
@@ -21,7 +21,7 @@ export function Page({ title, back, actions, children }: { title: string; back?:
   return (
     <>
       <header className="topbar">
-        {back && !inTelegram && (
+        {back && !tgApi && (
           <button className="topbar-back" onClick={() => nav(back)} aria-label="Назад">
             ‹
           </button>

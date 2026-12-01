@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
 import { browserLoginAllowed, useAuth } from './lib/auth'
 import { isConfigured } from './lib/supabase'
-import { inTelegram, tgUserName } from './lib/telegram'
+import { inTelegram, launchDiag, looksLikeTelegram, tgUserName } from './lib/telegram'
 import { Toaster, toastError } from './lib/toast'
 import TournamentsPage from './pages/TournamentsPage'
 import TournamentPage from './pages/TournamentPage'
@@ -109,6 +109,23 @@ function AuthErrorScreen({ text, onRetry }: { text: string; onRetry(): void }) {
 }
 
 function OpenInTelegramScreen() {
+  if (looksLikeTelegram) {
+    // открыто в Telegram, но он не передал данные для входа
+    return (
+      <div className="welcome">
+        <div className="welcome-logo">⚽</div>
+        <h1>Не получилось войти</h1>
+        <p className="muted">
+          Telegram не передал данные для входа. Закройте приложение и откройте его кнопкой «Открыть» в чате с ботом. Если не поможет —
+          обновите Telegram и выключите VPN или блокировщик рекламы.
+        </p>
+        <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
+          Попробовать снова
+        </button>
+        <p className="muted small">{launchDiag}</p>
+      </div>
+    )
+  }
   return (
     <div className="welcome">
       <div className="welcome-logo">⚽</div>

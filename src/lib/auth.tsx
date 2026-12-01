@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { FunctionsHttpError, type Session } from '@supabase/supabase-js'
 import { clearStoredSession, errText, q, supabase, withTimeout } from './supabase'
-import { inTelegram, tg } from './telegram'
+import { inTelegram, initData, tgUser } from './telegram'
 import type { Profile } from './types'
 
 interface AuthState {
@@ -25,7 +25,7 @@ export const browserLoginAllowed = ['localhost', '127.0.0.1'].includes(window.lo
 /** initData → Edge Function telegram-auth → одноразовый токен → сессия Supabase. */
 async function telegramSignIn(): Promise<string> {
   const { data, error } = await withTimeout(
-    supabase.functions.invoke('telegram-auth', { body: { initData: tg!.initData } }),
+    supabase.functions.invoke('telegram-auth', { body: { initData } }),
     15000,
     'проверка Telegram',
   )
@@ -81,7 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (inTelegram) {
           // заходим заново, если сессии нет или она от другого Telegram-аккаунта
-          const tgId = tg?.initDataUnsafe?.user?.id
+          const tgId = tgUser()?.id
           if (!id || session?.user.user_metadata?.telegram_id !== tgId) {
             if (id) await withTimeout(supabase.auth.signOut({ scope: 'local' }), 5000, 'выход').catch(clearStoredSession)
             id = await telegramSignIn()
