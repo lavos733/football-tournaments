@@ -89,6 +89,14 @@ export default function ProfilePage() {
             </div>
             <span className="chevron">›</span>
           </Link>
+          <Link to="/analytics" className="row card">
+            <span className="award-emoji" aria-hidden>📊</span>
+            <div className="row-main">
+              <div className="row-title">Аналитика</div>
+              <div className="row-sub">Сколько людей заходят, что смотрят и нажимают</div>
+            </div>
+            <span className="chevron">›</span>
+          </Link>
         </Section>
       )}
 

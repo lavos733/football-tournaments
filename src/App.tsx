@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react'
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { startAnalytics, trackPage } from './lib/analytics'
 import { browserLoginAllowed, useAuth } from './lib/auth'
 import { isConfigured } from './lib/supabase'
 import { inTelegram, launchDiag, looksLikeTelegram, tgUserName } from './lib/telegram'
@@ -15,9 +16,15 @@ import TeamsPage from './pages/TeamsPage'
 import TeamPage from './pages/TeamPage'
 import ProfilePage from './pages/ProfilePage'
 import MonthAwardsPage from './pages/MonthAwardsPage'
+import AnalyticsPage from './pages/AnalyticsPage'
 
 export default function App() {
   const { loading, userId, error, retry } = useAuth()
+  const location = useLocation()
+  useEffect(() => trackPage(location.pathname), [location.pathname])
+  useEffect(() => {
+    if (userId) startAnalytics()
+  }, [userId])
 
   if (!isConfigured) return <SetupScreen />
   if (loading) return <div className="welcome"><div className="welcome-logo">⚽</div><p className="muted">Входим…</p></div>
@@ -42,6 +49,7 @@ export default function App() {
         <Route path="/teams/:id" element={<TeamPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/awards" element={<MonthAwardsPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
         <Route path="*" element={<Navigate to="/tournaments" replace />} />
       </Routes>
       <nav className="tabbar">

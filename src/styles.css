@@ -1880,3 +1880,58 @@ select {
   flex-direction: column;
   gap: 8px;
 }
+
+/* ---- аналитика ---- */
+.stats-grid.analytics-time {
+  grid-template-columns: repeat(3, 1fr);
+}
+.stats-grid .stat-value {
+  overflow-wrap: anywhere;
+}
+.analytics-time .stat-value {
+  font-size: 17px;
+}
+.analytics-chart {
+  padding: 12px 10px 8px;
+}
+.analytics-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 110px;
+}
+.analytics-bar {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+.analytics-bar-num {
+  font-size: 9px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.analytics-bar-fill {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+.analytics-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.analytics-table td:first-child,
+.analytics-table th:first-child {
+  width: auto;
+}
+.analytics-table td.left {
+  word-break: break-word;
+}
+.analytics-note {
+  padding: 0 4px;
+}
