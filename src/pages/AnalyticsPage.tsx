@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ErrorBox, Loading, Page, Section } from '../components/ui'
+import { flushAnalytics } from '../lib/analytics'
 import { useQuery } from '../lib/hooks'
 import { q, supabase } from '../lib/supabase'
 
@@ -52,7 +53,10 @@ function lastSeen(iso: string): string {
 /** Аналитика за 30 дней — только для администратора */
 export default function AnalyticsPage() {
   const { data, loading, error, reload } = useQuery(
-    () => q<Report>(supabase.rpc('analytics_report', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone })),
+    async () => {
+      await flushAnalytics().catch(() => {})
+      return q<Report>(supabase.rpc('analytics_report', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone }))
+    },
     [],
   )
 

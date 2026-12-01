@@ -14,11 +14,17 @@ interface AppEvent {
 }
 
 const enabled = !['localhost', '127.0.0.1'].includes(window.location.hostname)
-const sessionId = crypto.randomUUID()
+// старые WebView без crypto.randomUUID — собираем uuid вручную
+const sessionId: string =
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (Math.random() * 16) >> (+c / 4)).toString(16))
 let queue: AppEvent[] = []
 let started = false
 let disabled = false
 let currentPath = ''
+let timer: ReturnType<typeof setTimeout> | null = null
+let sending: Promise<void> = Promise.resolve()
 
 /** /tournaments/1f2e…/matches/9a… → /tournaments/:id/matches/:id */
 export function normalizePath(path: string): string {
@@ -31,15 +37,28 @@ export function normalizePath(path: string): string {
 function track(name: EventName, label: string | null = null) {
   if (!enabled || !started || disabled) return
   queue.push({ session_id: sessionId, name, path: currentPath || null, label: label ? label.slice(0, 80) : null })
+  if (!timer) timer = setTimeout(() => void flushAnalytics(), 2000)
 }
 
-async function flush() {
-  if (queue.length === 0 || disabled) return
+/** Отправить накопленное; экран аналитики ждёт этого, чтобы видеть и текущий заход */
+export function flushAnalytics(): Promise<void> {
+  if (timer) clearTimeout(timer)
+  timer = null
+  if (queue.length === 0 || disabled) return sending
   const batch = queue
   queue = []
-  const { error } = await supabase.from('app_events').insert(batch)
-  // таблицы ещё нет — больше не пытаемся
-  if (error && /app_events|schema cache|does not exist/i.test(error.message)) disabled = true
+  sending = sending.then(async () => {
+    const { error } = await supabase.from('app_events').insert(batch)
+    if (!error) return
+    console.warn('analytics:', error.message)
+    // таблицы ещё нет — больше не пытаемся; иначе вернём события в очередь до следующей попытки
+    if (/schema cache|does not exist/i.test(error.message)) disabled = true
+    else if (queue.length < 500) queue.unshift(...batch)
+  }).catch(() => {
+    // нет сети — попробуем со следующей пачкой
+    if (queue.length < 500) queue.unshift(...batch)
+  })
+  return sending
 }
 
 /** Подпись нажатия: data-track, aria-label, текст кнопки или адрес ссылки */
@@ -64,10 +83,10 @@ export function startAnalytics() {
   setInterval(() => {
     if (document.visibilityState === 'visible') track('ping')
   }, 30_000)
-  setInterval(flush, 15_000)
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flush()
+    if (document.visibilityState === 'hidden') void flushAnalytics()
   })
+  window.addEventListener('pagehide', () => void flushAnalytics())
   document.addEventListener(
     'click',
     (e) => {
