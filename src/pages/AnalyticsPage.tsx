@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ErrorBox, Loading, Page, Section } from '../components/ui'
 import { flushAnalytics } from '../lib/analytics'
 import { useQuery } from '../lib/hooks'
@@ -14,7 +15,7 @@ interface Report {
   days: { day: string; users: number; sessions: number }[]
   pages: { path: string | null; views: number; users: number }[]
   clicks: { label: string | null; path: string | null; clicks: number; users: number }[]
-  users: { name: string | null; days: number; sessions: number; sec: number; last: string }[]
+  users: { name: string | null; player_id?: string | null; username?: string | null; days: number; sessions: number; sec: number; last: string }[]
 }
 
 const PAGE_NAMES: Record<string, string> = {
@@ -129,7 +130,21 @@ export default function AnalyticsPage() {
           <Section title={`Кто заходил · ${data.users.length}`}>
             <Table
               head={['Игрок', 'Дней', 'Время', 'Был']}
-              rows={data.users.map((u) => [u.name ?? 'Без имени', u.days, duration(u.sec), lastSeen(u.last)])}
+              rows={data.users.map((u) => [
+                u.player_id ? (
+                  <Link to={`/players/${u.player_id}`}>{u.name ?? 'Без имени'}</Link>
+                ) : (
+                  <>
+                    {u.name ?? 'Без имени'}
+                    <div className="muted small">
+                      не привязан{u.username ? ` · @${u.username}` : ''}
+                    </div>
+                  </>
+                ),
+                u.days,
+                duration(u.sec),
+                lastSeen(u.last),
+              ])}
             />
           </Section>
           <p className="muted small analytics-note">

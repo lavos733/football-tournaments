@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { startAnalytics, trackPage } from './lib/analytics'
 import { browserLoginAllowed, useAuth } from './lib/auth'
-import { isConfigured } from './lib/supabase'
+import { isConfigured, supabase } from './lib/supabase'
 import { inTelegram, launchDiag, looksLikeTelegram, tgUserName } from './lib/telegram'
 import { Toaster, toastError } from './lib/toast'
 import TournamentsPage from './pages/TournamentsPage'
@@ -23,7 +23,10 @@ export default function App() {
   const location = useLocation()
   useEffect(() => trackPage(location.pathname), [location.pathname])
   useEffect(() => {
-    if (userId) startAnalytics()
+    if (!userId) return
+    startAnalytics()
+    // не привязан к игроку — бот напомнит найти себя (сервер сам решает, писать ли: раз в 3 дня, не больше 3 раз)
+    if (inTelegram) supabase.functions.invoke('link-reminder').catch(() => {})
   }, [userId])
 
   if (!isConfigured) return <SetupScreen />
