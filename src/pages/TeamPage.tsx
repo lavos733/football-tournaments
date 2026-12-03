@@ -33,9 +33,9 @@ export default function TeamPage() {
   const players = team.team_players.map((tp) => tp.player).sort((a, b) => fullName(a).localeCompare(fullName(b), 'ru'))
   const inTeam = Object.fromEntries(players.map((p) => [p.id, 'уже в составе']))
 
-  async function addPlayer(p: Player) {
+  async function addPlayers(list: Player[]) {
     try {
-      await q(supabase.from('team_players').insert({ team_id: team.id, player_id: p.id }))
+      await q(supabase.from('team_players').insert(list.map((p) => ({ team_id: team.id, player_id: p.id }))))
       reload()
     } catch (e) {
       toastError(e)
@@ -84,7 +84,7 @@ export default function TeamPage() {
         right={
           isOwner && (
             <button className="btn btn-ghost btn-sm" onClick={() => setPicking(true)}>
-              + Игрок
+              + Игроки
             </button>
           )
         }
@@ -141,9 +141,9 @@ export default function TeamPage() {
         open={picking}
         disabled={inTeam}
         onClose={() => setPicking(false)}
-        onPick={(p) => {
+        onPick={(list) => {
           setPicking(false)
-          addPlayer(p)
+          addPlayers(list)
         }}
       />
     </Page>

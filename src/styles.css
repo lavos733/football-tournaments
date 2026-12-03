@@ -421,6 +421,46 @@ input:focus {
 .sheet-body > .btn-block {
   margin-bottom: 4px;
 }
+.picker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.picker-chip {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.picker-check {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  font-weight: 700;
+  font-size: 14px;
+}
+.picker-row.picked .picker-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.picker-footer {
+  position: sticky;
+  /* прижать к самому низу листа, поверх его нижнего отступа */
+  bottom: calc(-20px - env(safe-area-inset-bottom));
+  margin: 0 -16px calc(-20px - env(safe-area-inset-bottom));
+  padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+  background: var(--bg);
+}
 
 .segmented {
   display: flex;

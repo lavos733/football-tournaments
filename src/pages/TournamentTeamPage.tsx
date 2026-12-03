@@ -66,17 +66,21 @@ export default function TournamentTeamPage() {
     taken.map((r) => [r.player_id, r.tournament_team_id === team.id ? 'уже в составе' : `в команде «${teamName.get(r.tournament_team_id)}»`]),
   )
 
-  async function addPlayer(p: Player) {
-    if (count >= max) {
+  async function addPlayers(players: Player[]) {
+    if (count + players.length > max) {
       toastError({ message: `В заявке максимум ${max} игроков для формата ${t.format}×${t.format}` })
       return
     }
     try {
+      // каждому — первый свободный номер, его легко поменять
       const used = new Set(roster.map((r) => r.number))
-      // предлагаем первый свободный номер — его легко поменять
-      let number = 1
-      while (used.has(number)) number++
-      await q(supabase.from('roster_entries').insert({ tournament_id: t.id, tournament_team_id: team!.id, player_id: p.id, number }))
+      const rows = players.map((p) => {
+        let number = 1
+        while (used.has(number)) number++
+        used.add(number)
+        return { tournament_id: t.id, tournament_team_id: team!.id, player_id: p.id, number }
+      })
+      await q(supabase.from('roster_entries').insert(rows))
       reload()
     } catch (e) {
       toastError(e)
@@ -156,7 +160,7 @@ export default function TournamentTeamPage() {
           canEditRoster &&
           count < max && (
             <button className="btn btn-ghost btn-sm" onClick={() => setPicking(true)}>
-              + Игрок
+              + Игроки
             </button>
           )
         }
@@ -208,10 +212,11 @@ export default function TournamentTeamPage() {
         open={picking}
         title="Добавить в заявку"
         disabled={disabled}
+        max={max - count}
         onClose={() => setPicking(false)}
-        onPick={(p) => {
+        onPick={(players) => {
           setPicking(false)
-          addPlayer(p)
+          addPlayers(players)
         }}
       />
       <TeamForm
