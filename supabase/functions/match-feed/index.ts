@@ -7,7 +7,7 @@
 //   host / guest — {id, name, color}
 //   score — {host, guest}
 //   clock — {running, secondsLeft, elapsed, duration}
-//   markers.items — события по времени: type (goal | own_goal | yellow | red | substitution | gk_change),
+//   markers.items — события по времени: type (goal | own_goal | yellow | red | sub | gk_change),
 //                   team (host | guest), игрок, ассистент, кто вышел, second, minute, caption
 //
 // Развернуть: npx supabase functions deploy match-feed --no-verify-jwt
@@ -29,7 +29,7 @@ const CAPTION: Record<string, string> = {
   own_goal: 'Автогол',
   yellow: 'Жёлтая карточка',
   red: 'Красная карточка',
-  substitution: 'Замена',
+  sub: 'Замена',
   gk_change: 'Смена вратаря',
 }
 
@@ -122,10 +122,10 @@ Deno.serve(async (req) => {
       ),
       // замена полевого: player — кто ушёл, playerIn — кто вышел
       ...(subs ?? []).map((s) =>
-        marker({ id: s.id, type: 'substitution', team: s.team_id, player: s.player_out, playerIn: s.player_in, second: s.match_second, at: s.created_at }),
+        marker({ id: s.id, type: 'sub', team: s.team_id, player: s.player_out, playerIn: s.player_in, second: s.match_second, at: s.created_at }),
       ),
-      // смена вратаря: playerIn — кто встал в ворота
-      ...(gk ?? []).map((g) => marker({ id: g.id, type: 'gk_change', team: g.team_id, player: null, playerIn: g.player_id, second: g.match_second, at: g.created_at })),
+      // смена вратаря: player — кто встал в ворота
+      ...(gk ?? []).map((g) => marker({ id: g.id, type: 'gk_change', team: g.team_id, player: g.player_id, second: g.match_second, at: g.created_at })),
     ]
       .sort((a, b) => (a.second ?? 1e9) - (b.second ?? 1e9) || a.at.localeCompare(b.at))
       .map(({ at: _at, ...rest }) => rest)
