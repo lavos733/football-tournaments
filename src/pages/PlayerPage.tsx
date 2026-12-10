@@ -134,6 +134,7 @@ export default function PlayerPage() {
         {data.ratings?.ratings.get(p.id) && <RatingBadge rating={data.ratings.ratings.get(p.id)!} position={p.position} data={data.ratings} />}
         <Avatar src={p.photo_url} name={fullName(p)} size={88} />
         <div className="hero-name">
+          {p.number != null && <span className="hero-number">№{p.number}</span>}
           {fullName(p)} {p.linked_profile_id && <span className="verified">✓</span>}
         </div>
         <div className="hero-sub">{[p.position && POSITIONS[p.position], ageLabel(p.birth_date)].filter(Boolean).join(' · ') || 'Позиция не указана'}</div>

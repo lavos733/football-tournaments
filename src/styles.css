@@ -613,6 +613,15 @@ input:focus {
 .hero-sub {
   color: var(--muted);
 }
+.hero-number {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
 .hero-note {
   font-size: 13px;
   color: var(--muted);

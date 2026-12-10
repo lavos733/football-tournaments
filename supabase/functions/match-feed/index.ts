@@ -8,7 +8,10 @@
 //   score — {host, guest}
 //   clock — {running, secondsLeft, elapsed, duration}
 //   markers.items — события по времени: type (goal | own_goal | yellow | red | sub | gk_change),
-//                   team (host | guest), игрок, ассистент, кто вышел, second, minute, caption
+//                   team (host | guest), игрок, ассистент, кто вышел (+ их номера), second, minute, caption
+//   rosters — {host: [...], guest: [...]}: playerId, name, firstName, lastName, number, position, photo
+//
+// Номер игрока: номер в составе этого турнира, а если его нет — постоянный номер из карточки игрока.
 //
 // Развернуть: npx supabase functions deploy match-feed --no-verify-jwt
 import { createClient } from 'jsr:@supabase/supabase-js@2'
@@ -43,6 +46,9 @@ interface Marker {
   assistName: string
   playerInId: string
   playerInName: string
+  playerNumber: number | null
+  assistNumber: number | null
+  playerInNumber: number | null
   second: number | null
   minute: number | null
   caption: string
@@ -63,22 +69,32 @@ Deno.serve(async (req) => {
     const { data: m } = await admin.from('matches').select('*').eq('id', id).maybeSingle()
     if (!m) return json({ error: 'матч не найден' }, 404)
 
-    const [{ data: t }, { data: teams }, { data: events }, { data: gk }, { data: subs }] = await Promise.all([
+    const [{ data: t }, { data: teams }, { data: events }, { data: gk }, { data: subs }, { data: roster }] = await Promise.all([
       admin.from('tournaments').select('id, name, match_minutes').eq('id', m.tournament_id).single(),
       admin.from('tournament_teams').select('id, name, color').in('id', [m.home_team_id, m.away_team_id]),
       admin.from('match_events').select('*').eq('match_id', id),
       admin.from('match_gk_changes').select('*').eq('match_id', id),
       admin.from('match_subs').select('*').eq('match_id', id),
+      admin
+        .from('roster_entries')
+        .select('player_id, tournament_team_id, number')
+        .eq('tournament_id', m.tournament_id)
+        .in('tournament_team_id', [m.home_team_id, m.away_team_id]),
     ])
 
-    const ids = new Set<string>()
+    const ids = new Set<string>((roster ?? []).map((r) => r.player_id))
     for (const e of events ?? []) [e.player_id, e.assist_player_id].forEach((x) => x && ids.add(x))
     for (const g of gk ?? []) ids.add(g.player_id)
     for (const s of subs ?? []) [s.player_out, s.player_in].forEach((x) => ids.add(x))
-    const { data: players } = ids.size ? await admin.from('players').select('id, first_name, last_name').in('id', [...ids]) : { data: [] }
+    const { data: players } = ids.size ? await admin.from('players').select('id, first_name, last_name, number, position, photo_url').in('id', [...ids]) : { data: [] }
     const name = (pid: string | null) => {
       const p = players?.find((x) => x.id === pid)
       return p ? `${p.first_name} ${p.last_name ?? ''}`.trim() : ''
+    }
+    const rosterNo = new Map((roster ?? []).map((r) => [r.player_id, r.number as number | null]))
+    const number = (pid: string | null): number | null => {
+      if (!pid) return null
+      return rosterNo.get(pid) ?? players?.find((x) => x.id === pid)?.number ?? null
     }
     const side = (teamId: string): 'host' | 'guest' => (teamId === m.home_team_id ? 'host' : 'guest')
     const team = (teamId: string) => {
@@ -101,6 +117,9 @@ Deno.serve(async (req) => {
         assistName: an,
         playerInId: o.playerIn ?? '',
         playerInName: inn,
+        playerNumber: number(o.player),
+        assistNumber: number(o.assist ?? null),
+        playerInNumber: number(o.playerIn ?? null),
         second: o.second,
         minute: o.second == null ? null : Math.floor(o.second / 60) + 1,
         caption: CAPTION[o.type] ?? o.type,
@@ -130,6 +149,23 @@ Deno.serve(async (req) => {
       .sort((a, b) => (a.second ?? 1e9) - (b.second ?? 1e9) || a.at.localeCompare(b.at))
       .map(({ at: _at, ...rest }) => rest)
 
+    const squad = (teamId: string) =>
+      (roster ?? [])
+        .filter((r) => r.tournament_team_id === teamId)
+        .map((r) => {
+          const p = players?.find((x) => x.id === r.player_id)
+          return {
+            playerId: r.player_id,
+            name: name(r.player_id),
+            firstName: p?.first_name ?? '',
+            lastName: p?.last_name ?? '',
+            number: number(r.player_id),
+            position: p?.position ?? null,
+            photo: p?.photo_url ?? null,
+          }
+        })
+        .sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'ru'))
+
     const duration = (t?.match_minutes ?? 10) * 60
     const running = m.timer_since != null
     const secondsLeft =
@@ -144,6 +180,7 @@ Deno.serve(async (req) => {
       score: { host: m.home_score ?? 0, guest: m.away_score ?? 0 },
       clock: { running, secondsLeft, elapsed: Math.max(0, duration - secondsLeft), duration },
       markers: { items },
+      rosters: { host: squad(m.home_team_id), guest: squad(m.away_team_id) },
       updatedAt: new Date().toISOString(),
     })
   } catch (e) {

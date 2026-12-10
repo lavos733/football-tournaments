@@ -19,6 +19,8 @@ export interface Player {
   photo_url: string | null
   position: Position | null
   birth_date: string | null
+  /** постоянный игровой номер (0–99) */
+  number: number | null
   created_by: string
   linked_profile_id: string | null
   created_at: string

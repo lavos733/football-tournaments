@@ -23,6 +23,7 @@ export function PlayerForm({
   const [lastName, setLastName] = useState('')
   const [position, setPosition] = useState<Position | null>(null)
   const [birthDate, setBirthDate] = useState('')
+  const [number, setNumber] = useState('')
   const [photo, setPhoto] = useState<string | null>(null)
   const [similar, setSimilar] = useState<Player[]>([])
   const [busy, setBusy] = useState(false)
@@ -33,6 +34,7 @@ export function PlayerForm({
     setLastName(player?.last_name ?? '')
     setPosition(player?.position ?? null)
     setBirthDate(player?.birth_date ?? '')
+    setNumber(player?.number == null ? '' : String(player.number))
     setPhoto(player?.photo_url ?? null)
     setSimilar([])
     // только при открытии: фоновое обновление данных не должно сбрасывать ввод
@@ -67,6 +69,7 @@ export function PlayerForm({
       last_name: lastName.trim(),
       position,
       birth_date: birthDate || null,
+      number: number === '' ? null : Number(number),
       photo_url: photo,
     }
     try {
@@ -113,6 +116,18 @@ export function PlayerForm({
               </button>
             ))}
           </div>
+        </Field>
+        <Field label="Игровой номер">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={99}
+            step={1}
+            value={number}
+            onChange={(e) => setNumber(e.target.value.replace(/\D/g, '').slice(0, 2))}
+            placeholder="Например, 10"
+          />
         </Field>
         <Field label="Дата рождения">
           <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} max={new Date().toISOString().slice(0, 10)} />

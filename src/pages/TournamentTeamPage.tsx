@@ -72,9 +72,16 @@ export default function TournamentTeamPage() {
       return
     }
     try {
-      // каждому — первый свободный номер, его легко поменять
+      // постоянный номер игрока, если он свободен в команде; иначе первый свободный — его легко поменять
       const used = new Set(roster.map((r) => r.number))
+      const own = new Set<string>()
+      for (const p of players) {
+        if (p.number == null || used.has(p.number)) continue
+        used.add(p.number)
+        own.add(p.id)
+      }
       const rows = players.map((p) => {
+        if (own.has(p.id)) return { tournament_id: t.id, tournament_team_id: team!.id, player_id: p.id, number: p.number }
         let number = 1
         while (used.has(number)) number++
         used.add(number)
