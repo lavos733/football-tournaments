@@ -7,6 +7,7 @@
 //                   точного времени матча в приложении нет, поле нужно для сортировки и подписи
 //   hostTeamName / guestTeamName, hostColor / guestColor (цвет формы, #rrggbb — по нему подбирается логотип)
 //   venue         — название турнира;  tour — номер тура;  circle — круг;  state — scheduled | live | finished
+//   hostScore / guestScore — счёт (null, пока матч не начался);  score — «3 : 2» или пусто у несыгранного
 //
 // Развернуть: npx supabase functions deploy match-schedule --no-verify-jwt
 import { createClient } from 'jsr:@supabase/supabase-js@2'
@@ -45,6 +46,7 @@ Deno.serve(async (req) => {
       ms.forEach((m, i) => {
         const h = team.get(m.home_team_id)
         const g = team.get(m.away_team_id)
+        const played = m.status !== 'scheduled'
         out.push({
           gameId: m.id,
           date: new Date(new Date(t.created_at).getTime() + i * step).toISOString(),
@@ -57,6 +59,9 @@ Deno.serve(async (req) => {
           tour: m.matchday,
           circle: m.circle,
           state: m.status,
+          hostScore: played ? (m.home_score ?? 0) : null,
+          guestScore: played ? (m.away_score ?? 0) : null,
+          score: played ? `${m.home_score ?? 0} : ${m.away_score ?? 0}` : '',
         })
       })
     }
