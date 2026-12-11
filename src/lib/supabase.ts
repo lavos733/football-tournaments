@@ -37,7 +37,6 @@ export function errText(e: unknown): string {
   const msg = err.message ?? ''
   if (err.code === '23505') {
     if (msg.includes('roster_entries_tournament_id_player_id')) return 'Этот игрок уже заявлен в другой команде турнира'
-    if (msg.includes('roster_entries_tournament_team_id_number')) return 'Этот номер уже занят в команде'
     if (msg.includes('tournament_teams_tournament_id_name')) return 'Команда с таким названием уже есть в турнире'
     if (msg.includes('linked_profile_id')) return 'Этот профиль уже привязан к другому игроку'
     return 'Такая запись уже существует'

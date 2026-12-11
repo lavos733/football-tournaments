@@ -1984,3 +1984,69 @@ select {
 .analytics-note {
   padding: 0 4px;
 }
+.field-hint.danger {
+  color: var(--danger);
+}
+
+/* командная статистика матча: «− 5 +  Удары  − 3 +» */
+.tstats {
+  padding: 8px 10px;
+}
+.tstat-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.tstat-head {
+  font-weight: 700;
+  font-size: 13px;
+}
+.tstat-team {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tstat-label {
+  min-width: 72px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tstat-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.tstat-val {
+  min-width: 28px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tstat-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: none;
+  background: var(--secondary-bg, rgba(127, 127, 127, 0.15));
+  color: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.tstat-btn.plus {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.tstat-btn:disabled {
+  opacity: 0.35;
+}

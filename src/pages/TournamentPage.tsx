@@ -546,7 +546,7 @@ function AddTeamSheet({
         await q(
           supabase
             .from('roster_entries')
-            .insert(toAdd.map((player_id, i) => ({ tournament_id: tournament.id, tournament_team_id: tt.id, player_id, number: i + 1 }))),
+            .insert(toAdd.map((player_id) => ({ tournament_id: tournament.id, tournament_team_id: tt.id, player_id }))),
         )
       }
       const skipped = team.team_players.length - toAdd.length

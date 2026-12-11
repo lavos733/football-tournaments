@@ -106,7 +106,7 @@ export default function ProfilePage() {
             <Avatar src={data.me.photo_url} name={fullName(data.me)} size={40} />
             <div className="row-main">
               <div className="row-title">{fullName(data.me)} <span className="verified">✓</span></div>
-              <div className="row-sub">Ваш профиль игрока</div>
+              <div className="row-sub">{data.me.number != null ? `№${data.me.number} · ` : ''}Ваш профиль игрока</div>
             </div>
             <span className="chevron">›</span>
           </Link>
@@ -116,6 +116,8 @@ export default function ProfilePage() {
           </div>
         )}
       </Section>
+
+      {data?.me && <MyNumber player={data.me} onSaved={reload} />}
 
       {data && data.incoming.length > 0 && (
         <Section title="Ждут подтверждения">
@@ -158,5 +160,71 @@ export default function ProfilePage() {
         </Section>
       )}
     </Page>
+  )
+}
+
+/** Свой игровой номер: 1–100, можно взять и занятый — только предупреждаем. */
+function MyNumber({ player, onSaved }: { player: Player; onSaved(): void }) {
+  const [value, setValue] = useState(player.number == null ? '' : String(player.number))
+  const [same, setSame] = useState<Player[]>([])
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => setValue(player.number == null ? '' : String(player.number)), [player.number])
+
+  const n = value === '' ? null : Number(value)
+  const valid = n === null || (n >= 1 && n <= 100)
+  const changed = n !== player.number
+
+  useEffect(() => {
+    if (n === null || !valid) {
+      setSame([])
+      return
+    }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase.from('players').select('*').eq('number', n).neq('id', player.id).limit(5)
+      setSame((data as Player[]) ?? [])
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [n, valid, player.id])
+
+  async function save() {
+    if (!valid || !changed) return
+    setBusy(true)
+    try {
+      await q(supabase.from('players').update({ number: n }).eq('id', player.id))
+      toast(n === null ? 'Номер убран' : `Теперь ваш номер — ${n}`)
+      onSaved()
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Section title="Мой номер">
+      <div className="card form">
+        <Field label="Игровой номер — показывается в составах и на трансляциях">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={100}
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
+            placeholder="От 1 до 100"
+          />
+          {!valid && <div className="field-hint danger">Номер — от 1 до 100</div>}
+          {valid && same.length > 0 && (
+            <div className="field-hint">
+              №{n} уже у: {same.map(fullName).join(', ')}. Сохранить всё равно можно.
+            </div>
+          )}
+        </Field>
+        <button className="btn btn-primary btn-block" disabled={busy || !valid || !changed} onClick={save}>
+          {busy ? 'Сохраняю…' : 'Сохранить номер'}
+        </button>
+      </div>
+    </Section>
   )
 }

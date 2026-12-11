@@ -14,6 +14,15 @@ import { toast, toastError } from '../lib/toast'
 import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, MatchStatus, MatchSub, Player, RosterEntry, Tournament, TournamentTeam } from '../lib/types'
 
 type Entry = RosterEntry & { player: Player }
+
+const TEAM_STATS = [
+  ['shots', 'Удары'],
+  ['shots_on_target', 'В створ'],
+  ['corners', 'Угловые'],
+  ['fouls', 'Фолы'],
+] as const
+type TeamStatKey = (typeof TEAM_STATS)[number][0]
+type TeamStatRow = { team_id: string } & Record<TeamStatKey, number>
 type EventKind = 'goal' | 'yellow' | 'red'
 
 export const MATCH_STATUS_LABEL: Record<MatchStatus, string> = {
@@ -40,7 +49,7 @@ export default function MatchPage() {
 
   const { data, loading, error, reload } = useQuery(async () => {
     const sent = Date.now()
-    const [m, t, judges, teams, roster, events, gks, absences, schedule, serverNow, tournamentGks, gkChanges, bench, subs] = await Promise.all([
+    const [m, t, judges, teams, roster, events, gks, absences, schedule, serverNow, tournamentGks, gkChanges, bench, subs, teamStats] = await Promise.all([
       q(supabase.from('matches').select('*').eq('id', matchId!).single()),
       q(supabase.from('tournaments').select('*').eq('id', id!).single()),
       q(supabase.from('tournament_judges').select('profile_id').eq('tournament_id', id!)),
@@ -63,6 +72,8 @@ export default function MatchPage() {
       // до миграции 018 таблиц нет — страница работает без запасных и замен полевых
       q(supabase.from('match_bench').select('player_id').eq('match_id', matchId!)).catch(() => []),
       q(supabase.from('match_subs').select('*').eq('match_id', matchId!).order('created_at')).catch(() => []),
+      // до миграции 027 таблицы нет — без командной статистики
+      q(supabase.from('match_team_stats').select('*').eq('match_id', matchId!)).catch(() => []),
     ])
     // насколько часы телефона расходятся с сервером
     const clockSkew = serverNow ? new Date(serverNow as string).getTime() - (sent + Date.now()) / 2 : 0
@@ -71,7 +82,8 @@ export default function MatchPage() {
       t: t as Tournament,
       judges: (judges as { profile_id: string }[]).map((j) => j.profile_id),
       teams: teams as TournamentTeam[],
-      roster: roster as Entry[],
+      // номер — постоянный номер игрока из его карточки
+      roster: (roster as Entry[]).map((r) => ({ ...r, number: r.player.number })),
       events: events as MatchEvent[],
       gks: gks as MatchGoalkeeper[],
       absent: new Set((absences as { player_id: string }[]).map((a) => a.player_id)),
@@ -80,6 +92,7 @@ export default function MatchPage() {
       gkChanges: gkChanges as MatchGkChange[],
       bench: new Set((bench as { player_id: string }[]).map((b) => b.player_id)),
       subs: subs as MatchSub[],
+      teamStats: teamStats as TeamStatRow[],
       clockSkew,
     }
     // зрители видят счёт и таймер без перезахода: идущий матч — чаще, остальные матчи турнира — реже
@@ -387,6 +400,17 @@ export default function MatchPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {m.status !== 'scheduled' && (
+        <TeamStats
+          matchId={m.id}
+          home={home}
+          away={away}
+          rows={data.teamStats}
+          editable={canAddEvents}
+          onError={reload}
+        />
       )}
 
       {canEdit && (
@@ -1003,5 +1027,93 @@ function EventSheet({
         </div>
       )}
     </Sheet>
+  )
+}
+
+/** Командная статистика без игроков: один тап — ±1. Значения сразу меняются на экране, сервер подтверждает. */
+function TeamStats({
+  matchId,
+  home,
+  away,
+  rows,
+  editable,
+  onError,
+}: {
+  matchId: string
+  home: TournamentTeam
+  away: TournamentTeam
+  rows: TeamStatRow[]
+  editable: boolean
+  onError(): void
+}) {
+  const fromServer = () => {
+    const v: Record<string, number> = {}
+    for (const r of rows) for (const [k] of TEAM_STATS) v[`${r.team_id}:${k}`] = r[k] ?? 0
+    return v
+  }
+  const [vals, setVals] = useState<Record<string, number>>(fromServer)
+  const inflight = useRef(0)
+  // данные с сервера (опрос раз в 5 с) применяем, только когда нет неподтверждённых нажатий
+  useEffect(() => {
+    if (inflight.current === 0) setVals(fromServer())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows])
+
+  const get = (teamId: string, k: TeamStatKey) => vals[`${teamId}:${k}`] ?? 0
+
+  async function bump(teamId: string, k: TeamStatKey, delta: 1 | -1) {
+    const key = `${teamId}:${k}`
+    if (delta < 0 && get(teamId, k) <= 0) return
+    setVals((v) => ({ ...v, [key]: Math.max(0, (v[key] ?? 0) + delta) }))
+    inflight.current++
+    try {
+      await q(supabase.rpc('bump_team_stat', { p_match: matchId, p_team: teamId, p_stat: k, p_delta: delta }))
+    } catch (e) {
+      toastError(e)
+      onError()
+    } finally {
+      inflight.current--
+    }
+  }
+
+  if (!editable && Object.values(vals).every((x) => !x)) return null
+
+  const cell = (team: TournamentTeam, k: TeamStatKey) => (
+    <div className="tstat-cell">
+      {editable && (
+        <button className="tstat-btn" onClick={() => bump(team.id, k, -1)} disabled={get(team.id, k) <= 0} aria-label={`${team.name}: минус`}>
+          −
+        </button>
+      )}
+      <span className="tstat-val">{get(team.id, k)}</span>
+      {editable && (
+        <button className="tstat-btn plus" onClick={() => bump(team.id, k, 1)} aria-label={`${team.name}: плюс`}>
+          +
+        </button>
+      )}
+    </div>
+  )
+
+  return (
+    <Section title="Статистика команд">
+      <div className="card tstats">
+        <div className="tstat-row tstat-head">
+          <div className="tstat-team">
+            <TeamBadge color={home.color} /> {home.name}
+          </div>
+          <span />
+          <div className="tstat-team">
+            <TeamBadge color={away.color} /> {away.name}
+          </div>
+        </div>
+        {TEAM_STATS.map(([k, label]) => (
+          <div key={k} className="tstat-row">
+            {cell(home, k)}
+            <span className="tstat-label">{label}</span>
+            {cell(away, k)}
+          </div>
+        ))}
+      </div>
+    </Section>
   )
 }

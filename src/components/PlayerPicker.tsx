@@ -104,7 +104,7 @@ export function PlayerPicker({
                   <Avatar src={p.photo_url} name={fullName(p)} size={36} />
                   <div className="row-main">
                     <div className="row-title">{fullName(p)}</div>
-                    <div className="row-sub">{reason ?? [p.position && POS_SHORT[p.position], ageLabel(p.birth_date)].filter(Boolean).join(' · ')}</div>
+                    <div className="row-sub">{reason ?? [p.number != null && `№${p.number}`, p.position && POS_SHORT[p.position], ageLabel(p.birth_date)].filter(Boolean).join(' · ')}</div>
                   </div>
                   {!reason && <span className="picker-check">{on ? '✓' : ''}</span>}
                 </button>

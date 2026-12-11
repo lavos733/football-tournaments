@@ -16,7 +16,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 type Row = Record<string, unknown> & { id?: string; match_id?: string }
 interface Incoming {
-  table: 'matches' | 'match_events' | 'match_gk_changes' | 'match_subs'
+  table: 'matches' | 'match_events' | 'match_gk_changes' | 'match_subs' | 'match_team_stats'
   op: 'INSERT' | 'UPDATE' | 'DELETE'
   record: Row | null
   old_record: Row | null
@@ -74,6 +74,7 @@ function eventType(p: Incoming): string | null {
   }
   if (p.table === 'match_gk_changes') return `goalkeeper_change.${op}`
   if (p.table === 'match_subs') return `substitution.${op}`
+  if (p.table === 'match_team_stats') return 'team_stats.updated'
   return null
 }
 
@@ -142,6 +143,23 @@ async function buildPayload(p: Incoming, type: string) {
     }
   } else if (p.table === 'match_gk_changes') {
     payload.goalkeeper_change = { id: row.id, second: row.match_second ?? null, team: team(row.team_id), player: player(row.player_id) }
+  } else if (p.table === 'match_team_stats') {
+    // какой показатель изменился и на сколько
+    const stat = (r: Record<string, unknown> | null) => ({
+      shots: Number(r?.shots ?? 0),
+      shotsOnTarget: Number(r?.shots_on_target ?? 0),
+      corners: Number(r?.corners ?? 0),
+      offsides: Number(r?.offsides ?? 0),
+      fouls: Number(r?.fouls ?? 0),
+    })
+    const now = stat(row)
+    const before = stat(p.old_record ?? null)
+    payload.team_stats = {
+      team: team(row.team_id),
+      side: row.team_id === m.home_team_id ? 'host' : 'guest',
+      values: now,
+      changed: Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== before[k as keyof typeof before]).map(([k, v]) => [k, v - before[k as keyof typeof before]])),
+    }
   } else if (p.table === 'match_subs') {
     payload.substitution = {
       id: row.id,
@@ -179,6 +197,17 @@ async function deliver(url: string, signing: string | undefined, id: string, typ
   return 'failed'
 }
 
+// Начало, конец и смена счёта матча → universal-sync: создаёт игру в Universal и проставляет результат.
+// Идёт в фоне и не задерживает ответ вебхука.
+const UNIVERSAL_SYNC_EVENTS = /^(match\.(started|finished|reopened|reset)|(own_)?goal\.)/
+function syncUniversal(type: string) {
+  const job = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/universal-sync`, { method: 'POST', signal: AbortSignal.timeout(60_000) })
+    .then(async (r) => console.log(`match-webhook: universal-sync after ${type} → ${r.status} ${(await r.text()).slice(0, 200)}`))
+    .catch((e) => console.warn(`match-webhook: universal-sync after ${type} → ${e instanceof Error ? e.message : e}`))
+  // @ts-ignore EdgeRuntime есть в Supabase Edge Functions
+  globalThis.EdgeRuntime?.waitUntil?.(job)
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method not allowed', { status: 405 })
   try {
@@ -189,6 +218,8 @@ Deno.serve(async (req) => {
     const p = (await req.json()) as Incoming
     const type = eventType(p)
     if (!type) return ok({ skipped: 'not interesting' })
+
+    if (UNIVERSAL_SYNC_EVENTS.test(type)) syncUniversal(type)
 
     const url = Deno.env.get('MATCH_WEBHOOK_URL')
     const payload = await buildPayload(p, type)

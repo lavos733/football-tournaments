@@ -39,7 +39,8 @@ export default function TournamentTeamPage() {
       teamRating,
       t: t as Tournament,
       teams: teams as TournamentTeam[],
-      roster: roster as Entry[],
+      // номер — постоянный номер игрока из его карточки
+      roster: (roster as Entry[]).map((r) => ({ ...r, number: r.player.number })),
       taken: taken as TakenRow[],
       judges: (judges as { profile_id: string }[]).map((j) => j.profile_id),
     }
@@ -72,44 +73,12 @@ export default function TournamentTeamPage() {
       return
     }
     try {
-      // постоянный номер игрока, если он свободен в команде; иначе первый свободный — его легко поменять
-      const used = new Set(roster.map((r) => r.number))
-      const own = new Set<string>()
-      for (const p of players) {
-        if (p.number == null || used.has(p.number)) continue
-        used.add(p.number)
-        own.add(p.id)
-      }
-      const rows = players.map((p) => {
-        if (own.has(p.id)) return { tournament_id: t.id, tournament_team_id: team!.id, player_id: p.id, number: p.number }
-        let number = 1
-        while (used.has(number)) number++
-        used.add(number)
-        return { tournament_id: t.id, tournament_team_id: team!.id, player_id: p.id, number }
-      })
+      // номер в составе не задаётся: везде показывается постоянный номер игрока
+      const rows = players.map((p) => ({ tournament_id: t.id, tournament_team_id: team!.id, player_id: p.id }))
       await q(supabase.from('roster_entries').insert(rows))
       reload()
     } catch (e) {
       toastError(e)
-    }
-  }
-
-  async function setNumber(entry: Entry, input: HTMLInputElement) {
-    const raw = input.value.trim()
-    const number = raw === '' ? null : Number(raw)
-    if (number === entry.number) return
-    const revert = () => (input.value = entry.number === null ? '' : String(entry.number))
-    if (number !== null && (!Number.isInteger(number) || number < 0 || number > 99)) {
-      toastError({ message: 'Номер — от 0 до 99' })
-      revert()
-      return
-    }
-    try {
-      await q(supabase.from('roster_entries').update({ number }).eq('id', entry.id))
-      reload()
-    } catch (e) {
-      toastError(e)
-      revert()
     }
   }
 
@@ -179,18 +148,7 @@ export default function TournamentTeamPage() {
           <div className="list card">
             {roster.map((r) => (
               <div key={r.id} className="row">
-                {canEditRoster ? (
-                  <input
-                    className="number-input"
-                    inputMode="numeric"
-                    defaultValue={r.number ?? ''}
-                    key={`${r.id}-${r.number}`}
-                    onBlur={(e) => setNumber(r, e.currentTarget)}
-                    aria-label="Номер"
-                  />
-                ) : (
-                  <span className="number">{r.number ?? '–'}</span>
-                )}
+                <span className="number">{r.number ?? '–'}</span>
                 <Link to={`/players/${r.player.id}`} className="row-link">
                   <Avatar src={r.player.photo_url} name={fullName(r.player)} size={36} />
                   <div className="row-main">
