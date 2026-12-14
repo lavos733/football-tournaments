@@ -151,6 +151,8 @@ async function buildPayload(p: Incoming, type: string) {
       corners: Number(r?.corners ?? 0),
       offsides: Number(r?.offsides ?? 0),
       fouls: Number(r?.fouls ?? 0),
+      shotsBlocked: Number(r?.shots_blocked ?? 0),
+      shotsWoodwork: Number(r?.shots_woodwork ?? 0),
     })
     const now = stat(row)
     const before = stat(p.old_record ?? null)
@@ -197,11 +199,16 @@ async function deliver(url: string, signing: string | undefined, id: string, typ
   return 'failed'
 }
 
-// Начало, конец и смена счёта матча → universal-sync: создаёт игру в Universal и проставляет результат.
+// После любого события матча → universal-sync?match=<id>: Universal сразу перечитывает фид этой игры
+// (статистика, составы, события) — даже у игры, которую оператор не перевёл в «в эфире».
+// Начало, конец и смена счёта дополнительно обновляют справочник матчей и создают недостающие игры (full).
 // Идёт в фоне и не задерживает ответ вебхука.
 const UNIVERSAL_SYNC_EVENTS = /^(match\.(started|finished|reopened|reset)|(own_)?goal\.)/
-function syncUniversal(type: string) {
-  const job = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/universal-sync`, { method: 'POST', signal: AbortSignal.timeout(60_000) })
+function syncUniversal(type: string, matchId: string | undefined) {
+  const q = new URLSearchParams()
+  if (matchId) q.set('match', matchId)
+  if (UNIVERSAL_SYNC_EVENTS.test(type)) q.set('full', '1')
+  const job = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/universal-sync?${q}`, { method: 'POST', signal: AbortSignal.timeout(60_000) })
     .then(async (r) => console.log(`match-webhook: universal-sync after ${type} → ${r.status} ${(await r.text()).slice(0, 200)}`))
     .catch((e) => console.warn(`match-webhook: universal-sync after ${type} → ${e instanceof Error ? e.message : e}`))
   // @ts-ignore EdgeRuntime есть в Supabase Edge Functions
@@ -219,7 +226,8 @@ Deno.serve(async (req) => {
     const type = eventType(p)
     if (!type) return ok({ skipped: 'not interesting' })
 
-    if (UNIVERSAL_SYNC_EVENTS.test(type)) syncUniversal(type)
+    const row = (p.record ?? p.old_record ?? {}) as Row
+    syncUniversal(type, (p.table === 'matches' ? row.id : row.match_id) as string | undefined)
 
     const url = Deno.env.get('MATCH_WEBHOOK_URL')
     const payload = await buildPayload(p, type)

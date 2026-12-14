@@ -12,7 +12,8 @@
 //   rosters — {host: [...], guest: [...]}: playerId, name, firstName, lastName, number (свой номер игрока), position, photo,
 //             starter (в стартовом составе), gk (сейчас в воротах); отсутствующие на матче не попадают;
 //             stats {matches, goals, assists, yellow, red, mvp} — карьера игрока в лиге (для титра «Профайл»)
-//   teamStats — {host: {...}, guest: {...}}: shots, shotsOnTarget, corners, offsides, fouls
+//   teamStats — {host: {...}, guest: {...}}: shots, shotsOnTarget, corners, offsides, fouls,
+//               shotsBlocked (заблокированные), shotsWoodwork (в каркас ворот) — с миграции 029
 //               (судья ведёт кнопками «+ / −» без игрока; по умолчанию 0),
 //               yellow, red — карточки команды, посчитанные из событий матча
 //
@@ -218,6 +219,8 @@ Deno.serve(async (req) => {
         corners: r?.corners ?? 0,
         offsides: r?.offsides ?? 0,
         fouls: r?.fouls ?? 0,
+        shotsBlocked: r?.shots_blocked ?? 0,
+        shotsWoodwork: r?.shots_woodwork ?? 0,
         yellow: cards('yellow'),
         red: cards('red'),
       }

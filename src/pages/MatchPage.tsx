@@ -15,9 +15,14 @@ import type { Match, MatchEvent, MatchGkChange, MatchGoalkeeper, MatchStatus, Ma
 
 type Entry = RosterEntry & { player: Player }
 
+/** «в створ», «заблокирован», «в каркас» — это ещё и удар (так же считает база) */
+const COUNTS_AS_SHOT = new Set(['shots_on_target', 'shots_blocked', 'shots_woodwork'])
+
 const TEAM_STATS = [
   ['shots', 'Удары'],
   ['shots_on_target', 'В створ'],
+  ['shots_blocked', 'Заблокировано'],
+  ['shots_woodwork', 'В каркас'],
   ['corners', 'Угловые'],
   ['fouls', 'Фолы'],
 ] as const
@@ -430,6 +435,7 @@ export default function MatchPage() {
               Исправить результат
             </button>
           )}
+          <UniversalSyncButton matchId={m.id} />
           {m.status === 'live' && events.length === 0 && (
             <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => setStatus('scheduled')}>
               Отменить начало
@@ -1064,7 +1070,12 @@ function TeamStats({
   async function bump(teamId: string, k: TeamStatKey, delta: 1 | -1) {
     const key = `${teamId}:${k}`
     if (delta < 0 && get(teamId, k) <= 0) return
-    setVals((v) => ({ ...v, [key]: Math.max(0, (v[key] ?? 0) + delta) }))
+    const shotKey = `${teamId}:shots`
+    setVals((v) => ({
+      ...v,
+      [key]: Math.max(0, (v[key] ?? 0) + delta),
+      ...(COUNTS_AS_SHOT.has(k) ? { [shotKey]: Math.max(0, (v[shotKey] ?? 0) + delta) } : {}),
+    }))
     inflight.current++
     try {
       await q(supabase.rpc('bump_team_stat', { p_match: matchId, p_team: teamId, p_stat: k, p_delta: delta }))
@@ -1115,5 +1126,28 @@ function TeamStats({
         ))}
       </div>
     </Section>
+  )
+}
+
+/** Отдать в Universal актуальные данные матча (составы, статистику): Universal перечитывает match-feed. */
+function UniversalSyncButton({ matchId }: { matchId: string }) {
+  const [busy, setBusy] = useState(false)
+  async function sync() {
+    setBusy(true)
+    try {
+      const { data, error } = await supabase.functions.invoke(`universal-sync?match=${matchId}`, { method: 'POST' })
+      if (error) throw error
+      if (data?.error) throw new Error(data.error)
+      toast('Составы и статистика отправлены в Universal')
+    } catch (e) {
+      toastError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button className="btn btn-ghost btn-block" disabled={busy} onClick={sync}>
+      {busy ? 'Отправляю…' : '📡 Обновить составы в Universal'}
+    </button>
   )
 }

@@ -11,6 +11,11 @@
 //   UNIVERSAL_PROJECT_ID — необязательно, по умолчанию проект «тестовая лига футбол».
 //
 // Вызов: GET/POST без тела (так же его дёргает match-webhook после событий матча).
+// ?match=<id матча в приложении> — только находит игру Universal (строка расписания с entryId = id матча; нет игры —
+//   сначала полная синхронизация, она её создаст) и перезапрашивает её фид
+//   (POST /matches/{id}/state/sources/feed/fetch): свежие составы и статистика попадают в графику
+//   и у неначатой игры. Так зовут кнопка «Обновить в Universal» и match-webhook после каждого события.
+// ?match=…&full=1 — и полная синхронизация, и перезапрос фида.
 // Развернуть: npx supabase functions deploy universal-sync --no-verify-jwt
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
 const API = (Deno.env.get('UNIVERSAL_API') ?? 'https://universal-api.dev.vsporte.ru/api/v1').replace(/\/$/, '')
@@ -62,30 +67,55 @@ async function allRows(): Promise<Row[]> {
   }
 }
 
+// Игра Universal для матча приложения: строка расписания с entryId = id матча, её matchId — id игры.
+async function findGame(appMatchId: string): Promise<string | undefined> {
+  return (await allRows()).find((r) => r.entryId === appMatchId)?.matchId ?? undefined
+}
+
+// Справочник матчей + игры для строк расписания без игры.
+async function fullSync() {
+  const refs = await api<{ id: string; slug: string }[]>('GET', '/references')
+  const ref = refs.find((r) => r.slug === REFERENCE_SLUG)
+  if (!ref) throw new Error(`в проекте нет справочника ${REFERENCE_SLUG}`)
+  await api('POST', `/references/${ref.id}/sync`)
+
+  const rows = await allRows()
+  let created = 0
+  const errors: string[] = []
+  for (const r of rows.filter((r) => !r.matchId)) {
+    try {
+      await api('POST', '/matches', { entryId: r.entryId })
+      created++
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return { rows: rows.length, created, errors }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  const q = new URL(req.url).searchParams
+  const appMatchId = q.get('match')
   try {
-    // 1. Свежие данные из бота
-    const refs = await api<{ id: string; slug: string }[]>('GET', '/references')
-    const ref = refs.find((r) => r.slug === REFERENCE_SLUG)
-    if (!ref) throw new Error(`в проекте нет справочника ${REFERENCE_SLUG}`)
-    await api('POST', `/references/${ref.id}/sync`)
-
-    // 2. Игры для строк расписания, у которых их ещё нет
-    const rows = await allRows()
-    let created = 0
-    const errors: string[] = []
-    for (const r of rows.filter((r) => !r.matchId)) {
-      try {
-        await api('POST', '/matches', { entryId: r.entryId })
-        created++
-      } catch (e) {
-        errors.push(e instanceof Error ? e.message : String(e))
+    // без ?match или с ?full=1 — полная синхронизация
+    const full = !appMatchId || q.get('full') ? await fullSync() : null
+    // перезапрос фида одной игры; если игры ещё нет — сначала полная синхронизация (она её создаст)
+    let refreshed: string | null = null
+    if (appMatchId) {
+      let game = await findGame(appMatchId)
+      if (!game && !full) {
+        await fullSync()
+        game = await findGame(appMatchId)
       }
+      if (!game) throw new Error(`в Universal нет игры для матча ${appMatchId}`)
+      await api('POST', `/matches/${game}/state/sources/feed/fetch`)
+      refreshed = game
     }
-    return new Response(JSON.stringify({ ok: errors.length === 0, rows: rows.length, created, errors }), { headers })
+    const errors = full?.errors ?? []
+    return new Response(JSON.stringify({ ok: errors.length === 0, ...(full ?? {}), refreshed, errors }), { headers })
   } catch (e) {
     console.error(e)
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }), { status: 500, headers })
+    return new Response(JSON.stringify({ ok: false, error: e instanceof Error ? e.message : String(e) }), { status: 500, headers })
   }
 })
