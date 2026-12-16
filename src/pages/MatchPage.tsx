@@ -435,7 +435,6 @@ export default function MatchPage() {
               Исправить результат
             </button>
           )}
-          <UniversalSyncButton matchId={m.id} />
           {m.status === 'live' && events.length === 0 && (
             <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => setStatus('scheduled')}>
               Отменить начало
@@ -1126,28 +1125,5 @@ function TeamStats({
         ))}
       </div>
     </Section>
-  )
-}
-
-/** Отдать в Universal актуальные данные матча (составы, статистику): Universal перечитывает match-feed. */
-function UniversalSyncButton({ matchId }: { matchId: string }) {
-  const [busy, setBusy] = useState(false)
-  async function sync() {
-    setBusy(true)
-    try {
-      const { data, error } = await supabase.functions.invoke(`universal-sync?match=${matchId}`, { method: 'POST' })
-      if (error) throw error
-      if (data?.error) throw new Error(data.error)
-      toast('Составы и статистика отправлены в Universal')
-    } catch (e) {
-      toastError(e)
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <button className="btn btn-ghost btn-block" disabled={busy} onClick={sync}>
-      {busy ? 'Отправляю…' : '📡 Обновить составы в Universal'}
-    </button>
   )
 }
