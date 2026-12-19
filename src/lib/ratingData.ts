@@ -21,7 +21,7 @@ export async function loadRatings(): Promise<RatingsData> {
 
 /** Вся история лиги (турниры, составы, матчи, события) и рассчитанные рейтинги — для рейтинга и рецензий. */
 export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }> {
-  const [players, tournaments, teams, roster, matches, events, goalkeepers, absences, gkChanges, bench, subs] = await Promise.all([
+  const [players, tournaments, teams, roster, matches, events, goalkeepers, absences, gkChanges, bench, subs, teamStats] = await Promise.all([
     q<Pick<Player, 'id' | 'first_name' | 'last_name' | 'position'>[]>(supabase.from('players').select('id, first_name, last_name, position')),
     // «*»: поля наград (миграция 016) могут ещё отсутствовать — тогда награды просто не учитываются
     q<Tournament[]>(supabase.from('tournaments').select('*')),
@@ -38,6 +38,10 @@ export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }
     // до миграции 018 таблиц нет — считаем без замен полевых
     all<{ match_id: string; player_id: string }>((a, b) => supabase.from('match_bench').select('match_id, player_id').order('match_id').range(a, b)).catch(() => []),
     all<MatchSub>((a, b) => supabase.from('match_subs').select('*').order('id').range(a, b)).catch(() => []),
+    // командная статистика (миграции 027, 029) — для сейвов вратарей; только нужные столбцы
+    all<{ match_id: string; team_id: string; shots: number; shots_on_target: number }>((a, b) =>
+      supabase.from('match_team_stats').select('match_id, team_id, shots, shots_on_target').order('match_id').order('team_id').range(a, b),
+    ).catch(() => []),
   ])
   return {
     players,
@@ -46,7 +50,7 @@ export async function loadLeague(): Promise<League & { teams: TournamentTeam[] }
     roster,
     matches,
     events,
-    ratings: computeRatings({ players, tournaments, roster, matches, events, goalkeepers, gkChanges, absences, bench, subs }),
+    ratings: computeRatings({ players, tournaments, roster, matches, events, goalkeepers, gkChanges, absences, bench, subs, teamStats }),
   }
 }
 

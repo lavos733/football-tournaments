@@ -4,6 +4,7 @@ import { AwardList } from '../components/AwardList'
 import { PlayerForm } from '../components/PlayerForm'
 import { RatingBadge } from '../components/RatingBadge'
 import { loadRatings } from '../lib/ratingData'
+import type { PlayerRating } from '../lib/rating'
 import { Avatar, ErrorBox, Loading, Page, Section, TeamBadge } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { POSITIONS, STATUS_LABEL, ageLabel, fullName, plural } from '../lib/format'
@@ -176,7 +177,7 @@ export default function PlayerPage() {
         </Section>
       )}
 
-      <CareerStats s={data.career} awards={awards} isKeeper={p.position === 'GK' || p.position === 'UNI'} />
+      <CareerStats s={data.career} awards={awards} isKeeper={p.position === 'GK' || p.position === 'UNI'} saves={keeperSaves(data.ratings?.ratings.get(p.id))} />
 
       <MonthAwards rows={data.monthAwards} />
 
@@ -236,7 +237,18 @@ export default function PlayerPage() {
   )
 }
 
-function CareerStats({ s, awards, isKeeper }: { s: PlayerCareerStats | null; awards: Awards; isKeeper: boolean }) {
+/** Сейвы за матчи, где они считались (тестово, с турнира после 13.12): сумма по отрезкам в воротах */
+function keeperSaves(r: PlayerRating | undefined): { saves: number; faced: number; matches: number } | null {
+  const h = (r?.history ?? []).filter((x) => x.gk_saves != null)
+  if (!h.length) return null
+  return {
+    saves: h.reduce((s, x) => s + x.gk_saves!, 0),
+    faced: h.reduce((s, x) => s + x.gk_shots_faced!, 0),
+    matches: h.filter((x) => x.gk_share >= 0.5).length,
+  }
+}
+
+function CareerStats({ s, awards, isKeeper, saves }: { s: PlayerCareerStats | null; awards: Awards; isKeeper: boolean; saves: ReturnType<typeof keeperSaves> }) {
   if (!s || (s.matches === 0 && s.goals === 0 && s.assists === 0)) {
     return (
       <Section title="Статистика">
@@ -271,7 +283,14 @@ function CareerStats({ s, awards, isKeeper }: { s: PlayerCareerStats | null; awa
           <Stat label="Сухие матчи" value={s.clean_sheets} />
           <Stat label="Пропущено" value={s.goals_conceded} />
           <Stat label="Пропущено за матч" value={s.gk_matches ? (s.goals_conceded / s.gk_matches).toFixed(2).replace('.', ',') : '0'} />
+          {saves && <Stat label="🧤 Сейвы" value={Math.round(saves.saves)} />}
+          {saves && <Stat label="Отражено ударов" value={saves.faced ? `${Math.round((saves.saves / saves.faced) * 100)}%` : '—'} />}
         </div>
+      )}
+      {saves && (
+        <p className="muted small">
+          Сейвы считаются тестово с турнира после 13.12: удары соперника в створ минус его голы. Матчей в воротах со статистикой ударов: {saves.matches}.
+        </p>
       )}
       {s.own_goals > 0 && <p className="muted small">Автоголы: {s.own_goals}</p>}
     </Section>

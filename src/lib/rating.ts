@@ -27,6 +27,17 @@ const ATTACK_BOOST = 2
 /** Предел изменения за матч у откалиброванного игрока */
 const MAX_DELTA = 2.5
 
+/**
+ * Сейвы вратаря (тестово): удары соперника в створ минус его голы. Считаются с турниров, созданных
+ * не раньше этой даты (раньше гол не засчитывался ударом в створ, статистика неполная), и только в матчах,
+ * где судья отмечал удары (ударов больше, чем голов) — иначе «0 сейвов» значило бы «не считали».
+ */
+export const SAVES_FROM = '2026-12-14'
+/** Сколько стоит каждый сейв сверх ожидаемого (средняя доля отражённых ударов в лиге) — для сравнения, пропущенный гол 0,6 */
+const SAVE_WEIGHT = 0.3
+/** Априорная доля отражённых ударов в створ, пока своих данных мало (вес — 20 ударов) */
+const SAVE_PCT_PRIOR = 0.55
+
 const PENALTY = { yellow: -0.3, red: -1.0, own_goal: -0.6 }
 /** Награды по итогам турнира: MVP, победа, «Премия Пушкаша» (лучший гол), «Волчья малина» (худший игрок) */
 const BONUS = { mvp: 1.5, champion: 0.75, puskas: 0.5, razzie: -0.5 }
@@ -66,6 +77,9 @@ export interface RatingChange {
   /** доля матча в воротах (0–1) и пропущено за это время */
   gk_share: number
   gk_conceded: number
+  /** сейвы и удары в створ за свой отрезок в воротах; null — в этом матче сейвы не считались */
+  gk_saves: number | null
+  gk_shots_faced: number | null
   /** доля матча на поле, 0–1 (меньше 1 — были замены) */
   pitch_share: number
 }
@@ -104,6 +118,8 @@ export interface RatingInput {
   bench?: { match_id: string; player_id: string }[]
   subs?: MatchSub[]
   absences: { match_id: string; player_id: string }[]
+  /** командная статистика матча (миграции 027, 029) — для сейвов */
+  teamStats?: { match_id: string; team_id: string; shots: number; shots_on_target: number }[]
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
@@ -235,6 +251,10 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
   const subbed = new Set(subs.map((s) => s.match_id))
   const eventsBy = new Map<string, MatchEvent[]>()
   input.events.forEach((e) => eventsBy.set(e.match_id, [...(eventsBy.get(e.match_id) ?? []), e]))
+  const statsOf = new Map((input.teamStats ?? []).map((s) => [`${s.match_id}:${s.team_id}`, s]))
+  // средняя доля отражённых ударов в створ по лиге (с априорными 20 ударами)
+  let savedSum = SAVE_PCT_PRIOR * 20
+  let facedSum = 20
 
   // Средние уровни накапливаются по ходу истории, всё — в пересчёте на минуту игры,
   // чтобы матчи по 5 и по 10 минут сравнивались честно:
@@ -280,6 +300,17 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
         return w > 0 ? s.lineup.reduce((sum, id) => sum + get(id).rating * s.share(id), 0) / w : RATING_START
       }
       const avgs = sides.map(avgOf)
+      // сейвы: удары соперника в створ минус его голы (не автоголы); только если судья вёл удары в этом матче
+      const st = sides.map((s) => statsOf.get(`${m.id}:${s.team}`))
+      const realGoals = sides.map((s) => evs.filter((e) => e.type === 'goal' && e.team_id === s.team).length)
+      const savesTracked =
+        t.created_at >= SAVES_FROM && st[0] != null && st[1] != null && st[0].shots + st[1].shots > realGoals[0] + realGoals[1]
+      const savePct = savedSum / facedSum
+      /** удары в створ и сейвы против команды стороны i */
+      const facedBy = (i: number) => {
+        const shots = st[1 - i]?.shots_on_target ?? 0
+        return { shots, saves: Math.max(0, shots - realGoals[1 - i]) }
+      }
       const minutes = t.match_minutes ?? 10
       const baselineGA = (gaSum / gaMinutes) * minutes
       const pClean = cleanSum / teamMatches
@@ -295,6 +326,9 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
         const gdMult = 1 + 0.15 * Math.max(0, Math.min(gd, 5) - 1)
         const teamBase = K_TEAM * (score - expected) * gdMult
         const spells = keeperSpells(m, s.team, t.match_minutes * 60, keeper.get(`${m.id}:${s.team}`) ?? null, gkChanges, evs)
+        // удары по времени не отмечены — делим сейвы между вратарями по времени в воротах
+        const faced = facedBy(i)
+        const spellTotal = [...spells.values()].reduce((sum, x) => sum + x.share, 0)
 
         for (const pid of s.lineup) {
           const pr = get(pid)
@@ -330,9 +364,14 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
               field.conceded * (fieldShare * baselineGA - gaField) +
               (fieldShare >= 0.5 ? field.clean * fieldShare * ((gaField === 0 ? 1 : 0) - pClean) : 0)
           }
+          const gkPart = savesTracked && f > 0 && spellTotal > 0 ? (spell?.share ?? 0) / spellTotal : 0
+          const gkSaves = savesTracked && f > 0 ? faced.saves * gkPart : null
+          const gkFaced = savesTracked && f > 0 ? faced.shots * gkPart : null
           const gkDefense =
             f > 0
-              ? gkw.conceded * (f * baselineGA - gkConceded) + (f >= 0.5 ? gkw.clean * f * ((gkConceded === 0 ? 1 : 0) - pClean) : 0)
+              ? gkw.conceded * (f * baselineGA - gkConceded) +
+                (f >= 0.5 ? gkw.clean * f * ((gkConceded === 0 ? 1 : 0) - pClean) : 0) +
+                (gkSaves != null ? SAVE_WEIGHT * (gkSaves - savePct * gkFaced!) : 0)
               : 0
           const defense = fieldDefense + gkDefense
           // ожидаемый вклад — средние голы и передачи игрока той же роли за матч такой длины
@@ -353,7 +392,7 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
             result: score === 1 ? 'W' : score === 0.5 ? 'D' : 'L',
             goals_for: s.gf, goals_against: s.ga, goals, assists,
             team_avg: teamAvg, opp_avg: oppAvg, calibration,
-            gk_share: f, gk_conceded: gkConceded, pitch_share: p,
+            gk_share: f, gk_conceded: gkConceded, gk_saves: gkSaves, gk_shots_faced: gkFaced, pitch_share: p,
           }])
         }
       })
@@ -372,6 +411,10 @@ export function computeRatings(input: RatingInput): Map<string, PlayerRating> {
       gaMinutes += 2 * minutes
       cleanSum += (sides[0].ga === 0 ? 1 : 0) + (sides[1].ga === 0 ? 1 : 0)
       teamMatches += 2
+      if (savesTracked) for (const i of [0, 1]) {
+        savedSum += facedBy(i).saves
+        facedSum += facedBy(i).shots
+      }
       for (const [r, g, a, min] of played) {
         rates[r].goals += g
         rates[r].assists += a
