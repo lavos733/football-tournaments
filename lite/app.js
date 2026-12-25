@@ -185,6 +185,7 @@ function render() {
   nav.hidden = S.stage === 'setup'
   nav.innerHTML = `<div>${[['matches', 'Матчи'], ['table', 'Таблица'], ['file', 'Файл']].map(([v, t]) => `<button data-a="view" data-v="${v}" class="${view === v ? 'on' : ''}">${t}</button>`).join('')}</div>`
   $('app').innerHTML = { setup: vSetup, matches: vMatches, match: vMatch, table: vTable, file: vFile }[view]()
+  showOffline()
   tick()
 }
 
@@ -194,7 +195,7 @@ function vSetup() {
     const avg = sq.length ? (sq.reduce((s, p) => s + (p.r ?? 65), 0) / sq.length).toFixed(1).replace('.', ',') : '—'
     return `<div class="p"><span class="grow">${dot(t)}${esc(t.name)} <span class="muted">${sq.length} игр., рейтинг ${avg}</span></span></div>`
   }).join('')
-  return `<h1>Новый турнир</h1>
+  return `<h1>Новый турнир</h1><p class="muted" id="off"></p>
   <div class="card">
     <label>Название<input data-c="name" value="${esc(S.name)}"></label>
     <div class="row two"><label>Минут в матче<input data-c="minutes" type="number" inputmode="numeric" min="5" max="20" value="${S.minutes}"></label>
@@ -266,7 +267,7 @@ function vTable() {
 }
 
 function vFile() {
-  return `<h1>Файл турнира</h1><div class="card"><p>Турнир хранится только в этом телефоне и этом браузере. Сохраняйте файл несколько раз за день: по нему можно продолжить на другом телефоне, а после турнира перенести всё в бота.</p>
+  return `<h1>Файл турнира</h1><p class="muted" id="off"></p><div class="card"><p>Турнир хранится только в этом телефоне и этом браузере. Сохраняйте файл несколько раз за день: по нему можно продолжить на другом телефоне, а после турнира перенести всё в бота.</p>
   <button class="main wide" data-a="share">Отправить файл</button><button class="wide" data-a="download">Скачать файл</button><button class="wide" data-a="restore">Загрузить из файла</button></div>
   <button class="wide danger" data-a="reset">Удалить и начать новый турнир</button>`
 }
@@ -510,7 +511,32 @@ document.addEventListener('change', (e) => {
   render()
 })
 
-render()
 awake()
 navigator.storage?.persist?.()
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')
+
+// копия страницы для работы без интернета; на экране видно, сохранилась ли она
+let offline = 'wait'
+const OFFLINE = {
+  wait: 'Сохраняю страницу для работы без интернета…',
+  ok: '✅ Страница сохранена: откроется и без интернета',
+  no: '⚠️ Без интернета страница может не открыться: не закрывайте вкладку. Попробуйте Safari или Chrome.',
+}
+function showOffline() {
+  const el = $('off')
+  if (el) el.textContent = OFFLINE[offline]
+}
+async function prepareOffline() {
+  if (offline === 'ok') return
+  try {
+    if (!('serviceWorker' in navigator)) throw new Error('нет поддержки')
+    await navigator.serviceWorker.register('sw.js')
+    await navigator.serviceWorker.ready
+    offline = 'ok'
+  } catch {
+    offline = navigator.serviceWorker?.controller ? 'ok' : 'no'
+  }
+  showOffline()
+}
+render()
+prepareOffline()
+addEventListener('online', prepareOffline)
